@@ -1,0 +1,58 @@
+import { chromium } from "playwright";
+
+const axeScript = process.env.AXE_SCRIPT;
+if (!axeScript) throw new Error("Set AXE_SCRIPT to the installed axe-core/axe.min.js file.");
+const origin = new URL(process.env.TEST_WEB_URL ?? "http://127.0.0.1:5173");
+if (!["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname))
+  throw new Error("Accessibility checks require a local fixture.");
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const checks = {};
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+  async function audit(label) {
+    if (!(await page.evaluate(() => Boolean(window.axe))))
+      await page.addScriptTag({ path: axeScript });
+    checks[label] = await page.evaluate(async () => {
+      const result = await window.axe.run({
+        runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"] },
+      });
+      return result.violations.map(({ id, nodes }) => ({
+        id,
+        elements: nodes.map(({ target }) => target),
+      }));
+    });
+  }
+  await page.goto(new URL("/signup", origin).href);
+  await page.getByRole("heading", { name: "Create your account" }).waitFor();
+  await audit("Desktop signup");
+  await page.goto(new URL("/", origin).href);
+  await page.getByRole("button", { name: "Explore live demo" }).click();
+  await page.locator(".recharts-area-curve").waitFor();
+  await audit("Dark overview");
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await audit("Light overview");
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Services", exact: true }).click();
+  await page.getByRole("heading", { name: "Service topology" }).waitFor();
+  await audit("Light service topology");
+  await nav.getByRole("link", { name: "Logs Explorer", exact: true }).click();
+  await page.getByRole("button", { name: "Inspect log details" }).first().click();
+  await page.getByRole("dialog", { name: "Observation details" }).waitFor();
+  await audit("Light log inspector");
+  await page.keyboard.press("Escape");
+  await nav.getByRole("link", { name: "Overview", exact: true }).click();
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
+  const mobileFits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await page.getByRole("button", { name: "Open navigation" }).click();
+  await page.getByRole("link", { name: "Overview", exact: true }).waitFor();
+  await audit("320px mobile navigation");
+  console.log(JSON.stringify({ checks, mobileFits, pageErrors }, null, 2));
+  if (!mobileFits || pageErrors.length || Object.values(checks).some((items) => items.length))
+    process.exitCode = 1;
+} finally {
+  await browser.close();
+}

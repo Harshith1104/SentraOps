@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: SentraOps
+    folder: SentraOps
+    type: file
+    options:
+      path: /etc/sentraops

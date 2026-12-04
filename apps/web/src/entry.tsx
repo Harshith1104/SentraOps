@@ -1,0 +1,163 @@
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { ArrowUpRight, BookOpen, Radio, ScanLine, ShieldCheck } from "lucide-react";
+import type { AuthPayload } from "../../../packages/shared/contracts.js";
+import {
+  api,
+  apiError,
+  sessionActions,
+  useAppDispatch,
+  useAppSelector,
+  useRead,
+  useWrite,
+} from "./state.js";
+import { Brand, Problem } from "./ui.js";
+
+export function DemoButton({ secondary = false }: { secondary?: boolean }) {
+  const [write, result] = useWrite();
+  const dispatch = useAppDispatch();
+  const navigate = useNavigate();
+  const capability = useRead<{ enabled: boolean }>("/demo/availability");
+  const [error, setError] = useState("");
+  if (capability.data?.enabled === false) return null;
+  async function enter() {
+    setError("");
+    try {
+      const auth = (await write({ url: "/demo/session", method: "POST" }).unwrap()) as AuthPayload;
+      dispatch(api.util.resetApiState());
+      localStorage.removeItem("sentraops-workspace");
+      dispatch(sessionActions.session(auth));
+      navigate("/overview");
+    } catch (error) {
+      setError(apiError(error));
+    }
+  }
+  return (
+    <div className="demo-entry">
+      <button
+        className={"button " + (secondary ? "secondary" : "primary")}
+        onClick={() => void enter()}
+        disabled={result.isLoading}
+      >
+        <Radio size={17} />
+        {result.isLoading ? "Preparing demo workspace…" : "Explore live demo"}
+      </button>
+      {error && <Problem message={error} />}
+    </div>
+  );
+}
+export function Landing({ ready }: { ready: boolean }) {
+  const signedIn = useAppSelector((state) => Boolean(state.session.user));
+  return (
+    <div className="landing">
+      <header className="marketing-head">
+        <Link to="/" aria-label="SentraOps home">
+          <Brand />
+        </Link>
+        <nav aria-label="Site">
+          <a href="#workflow">Workflow</a>
+          <a href="/api/docs/" target="_blank" rel="noreferrer">
+            API docs
+          </a>
+        </nav>
+        <div className="actions">
+          {signedIn ? (
+            <Link to="/overview" className="button primary">
+              Open workspace
+            </Link>
+          ) : (
+            <>
+              <Link to="/login" className="button ghost">
+                Sign in
+              </Link>
+              <Link to="/signup" className="button secondary">
+                Create account
+              </Link>
+            </>
+          )}
+        </div>
+      </header>
+      <main className="landing-main">
+        <section className="intro">
+          <div className="hero-copy">
+            <div className="hero-label">Observability / Incident response</div>
+            <h1>
+              <span>Detect.</span>
+              <span>Diagnose.</span>
+              <em>Resolve.</em>
+            </h1>
+            <p>
+              Monitor the services you run, investigate incidents with evidence, and manage the
+              response in one workspace.
+            </p>
+            <div className="actions">
+              {signedIn ? (
+                <Link className="button primary" to="/overview">
+                  Open workspace <ArrowUpRight size={16} />
+                </Link>
+              ) : (
+                <>
+                  <DemoButton />
+                  <Link className="button secondary" to="/signup">
+                    Create workspace
+                  </Link>
+                </>
+              )}
+            </div>
+            {!signedIn && (
+              <small>
+                {ready
+                  ? "The live demo runs in a private workspace with simulated telemetry."
+                  : "Checking your session…"}
+              </small>
+            )}
+          </div>
+          <figure className="command-preview">
+            <figcaption>
+              <Radio size={15} /> Operations overview <span>Simulated workspace</span>
+            </figcaption>
+            <img
+              src="/command-preview-800.webp"
+              srcSet="/command-preview-480.webp 480w, /command-preview-800.webp 800w, /command-preview-1200.webp 1200w"
+              sizes="(max-width: 650px) calc(100vw - 36px), 56vw"
+              width="1200"
+              height="750"
+              alt="SentraOps overview showing request activity, service health, and incidents requiring attention"
+              fetchPriority="high"
+            />
+          </figure>
+        </section>
+        <section className="landing-workflow" id="workflow" aria-label="Platform workflow">
+          <div>
+            <ScanLine size={20} />
+            <h2>Observe your services</h2>
+            <p>Bring request metrics, structured logs, heartbeats, and deploy history together.</p>
+          </div>
+          <div>
+            <BookOpen size={20} />
+            <h2>Inspect the evidence</h2>
+            <p>
+              Follow citations to source records and retrieve relevant runbooks during
+              investigation.
+            </p>
+          </div>
+          <div>
+            <ShieldCheck size={20} />
+            <h2>Own the response</h2>
+            <p>
+              Assign an engineer, record decisions, and export a postmortem with the incident
+              timeline.
+            </p>
+          </div>
+        </section>
+      </main>
+      <footer className="marketing-footer">
+        <Brand compact />
+        <span>SentraOps</span>
+        <a href="/api/docs/" target="_blank" rel="noreferrer">
+          Developer documentation
+        </a>
+      </footer>
+    </div>
+  );
+}

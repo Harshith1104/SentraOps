@@ -1,0 +1,9 @@
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: sentraops-api
+    static_configs:
+      - targets: ["api:4000"]
+  - job_name: sentraops-ai
+    static_configs:
+      - targets: ["ai:8000"]

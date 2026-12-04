@@ -1,0 +1,131 @@
+# SentraOps final delivery report
+
+## Sentra Command redesign · 3 December 2026
+
+The local product adds an operational command strip, workspace search, service topology with declared dependencies, a correlated timeline, contextual inspectors and an evidence-first investigation workspace. The redesign includes before-and-after Chromium captures, a responsive simulated preview and both themes. [Redesign report](REDESIGN_REPORT.md)
+
+The local 120-request workload with eight concurrent dashboard readers measured p95 of 27.23 ms at 800 observations and 57.27 ms at 10,000 observations. An additional ingestion run stored 100,000 observations across four applications and eight services. All three workloads recorded zero request errors. The public entry transferred 63% less JavaScript. [Baseline and comparison](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+Run the [Windows setup and launcher](../README.md#windows-powershell), then use the public **Explore live demo** action. **Demo Lab** shows a scenario's queue receipt and links to the observed incident and recovery when available. [Demo guide](DEMO_GUIDE.md) · [Regression checks](REGRESSION_TEST_REPORT.md) · [Current limitations](KNOWN_ISSUES.md)
+
+## Previous delivery · 1 December 2026
+
+**Verification date** · 1 December 2026
+
+**Release status** · The local deterministic product passed verification against production build artifacts. The original requirements have been audited. A hosted production release still requires container execution, staging controls and validation of whichever external integrations are enabled. [Requirements matrix](REQUIREMENTS_AUDIT.md) · [Known issues](KNOWN_ISSUES.md)
+
+## 1. Recovered implementation
+
+The original brief was recovered from the prior session attachment. The repository already contained the application, npm lockfile, built frontend and Node output, eight captured views, and a passing Playwright run. The branch was `main` with no commits, so the recovery used the working tree, file timestamps, the session transcript, and npm logs.
+
+The last shell invocation on 29 November started at 14:42 IST and was recorded as this command.
+
+```powershell
+npm.cmd install --save-dev '@eslint/js@^10.0.1' --package-lock-only --no-fund; if($LASTEXITCODE){exit $LASTEXITCODE}; npm.cmd ci --no-fund; if($LASTEXITCODE){exit $LASTEXITCODE}; npm.cmd run lint; if($LASTEXITCODE){exit $LASTEXITCODE}; npm.cmd audit --audit-level=high
+```
+
+Each npm log ended with exit code 0, including the clean install, lint and audit. The interruption happened before the results were handed over. A fresh `npm ci` on 1 December installed 570 packages and audited 584 with zero reported advisories.
+
+## 2. Implemented features
+
+- Tenant-scoped accounts, workspaces, invitations, member roles, sessions, API credentials, and audit history.
+- Application and service catalog, SDK ingestion, logs and traces, telemetry dashboard, deployment records, configurable rules, and live invalidation.
+- Incident lifecycle and assignment, comments, notifications, engineer review, analytics, and archived postmortems.
+- Read-only investigation tools, structured grounded reports, assistant with private conversations, lexical retrieval, document versions, PDF extraction, and optional providers and Atlas vectors.
+- Simulated commerce environment with isolated fault scenarios, recovery samples and working data-backed pages.
+
+## 3. Architecture and stack
+
+React 19, Vite 7, TypeScript, Redux Toolkit, Tailwind, Recharts and Socket.IO render the workspace. Express 5 validates requests with Zod and manages authorization and tenant data with Mongoose and MongoDB 8. Redis 7.4 and BullMQ carry asynchronous operations and event invalidation. A private FastAPI service validates structured requests with Pydantic and runs deterministic analysis or a configured model adapter. OpenTelemetry and Prometheus instrumentation are present. [Architecture](ARCHITECTURE.md) · [System design](SYSTEM_DESIGN.md) · [Database design](DATABASE_DESIGN.md)
+
+| Path                                                           | Responsibility                                                    |
+| -------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `apps/web`, `apps/api`, `apps/worker`, `apps/ai-service`       | Browser app, tenant API, operations queue, and private processing |
+| `packages/shared`, `packages/config`, `packages/telemetry-sdk` | Contracts, environment configuration and SDK                      |
+| `demo/sample-application`                                      | Simulated commerce signals and optional standalone HTTP service   |
+| `infrastructure`, `.github/workflows`                          | Container, collector, metrics, AWS reference and CI configuration |
+| `scripts`, `tests`, `docs`                                     | PowerShell and WSL helpers, verification, evaluation and handover |
+
+## 4. Exact startup and ports
+
+From the repository root on Windows, install Node.js 24 and Python 3.10 or newer. Use Python 3.11 or newer for the separate audit environment. Start MongoDB and Redis through Ubuntu 22.04 WSL or supply equivalent local connections.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Sample
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/verify.ps1 -CaptureScreenshots -Performance
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1
+```
+
+Add `-SkipData` to start when MongoDB and Redis are already supplied by your environment. For development with live reload, stop the managed stack and run `npm.cmd run dev`. Use `npm start` for a foreground compiled local run, with data services started separately. [Windows prerequisites](../README.md#windows-powershell)
+
+```powershell
+docker compose config --quiet
+docker compose up --build -d
+docker compose ps
+docker compose down
+```
+
+| Interface                         | Native local address                     | Compose                                     |
+| --------------------------------- | ---------------------------------------- | ------------------------------------------- |
+| Workspace and API docs            | `http://127.0.0.1:5173` and `/api/docs/` | Same published address                      |
+| Express API                       | `http://127.0.0.1:4000`                  | Internal 4000                               |
+| Worker readiness                  | `http://127.0.0.1:4001/ready`            | Internal 4001                               |
+| FastAPI health                    | `http://127.0.0.1:8000/health`           | Internal 8000                               |
+| Sample HTTP service               | `http://127.0.0.1:4100` with `-Sample`   | 4100 with sample profile                    |
+| MongoDB and Redis                 | `127.0.0.1:27017` and `127.0.0.1:6379`   | Loopback host bindings                      |
+| Collector, Prometheus and Grafana | Optional                                 | 4318, 9090 and 3000 with monitoring profile |
+
+## 5. Demonstration verified against the compiled stack
+
+The verification signed in, created a regular workspace, registered an application and service, and started the compiled sample with a scoped key. One SDK request appeared in MongoDB and matched the application-filtered dashboard count. The same operator then opened a separate simulated commerce workspace. The dashboard contained 5,608 seeded requests at the recorded sample point.
+
+The demo sent a database timeout burst, and the worker detected the incident in **1.29 seconds from enqueue to observed detection**. The deterministic investigation recorded **eight tools**, **two runbook citations** that resolved to the source version, and **two recommendations**. After approval, healthy samples were submitted. A **30-second test rule window** and scheduled re-evaluation produced a recorded recovery **36.79 seconds** after healthy enqueue. Resolution, analytics history, audit entry and archived JSON all verified. The production default database rule window is 120 seconds. [Demo instructions](DEMO_GUIDE.md)
+
+## 6. Test and performance results
+
+| Verification                        | Result                                                                                                 |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Clean lockfile install              | Passed with 570 installed packages                                                                     |
+| ESLint, Prettier and TypeScript     | Passed                                                                                                 |
+| Compiled frontend and backend       | Both passed. Vite emitted upstream Zod comment warnings                                                |
+| Vitest unit and component tests     | 16 passed                                                                                              |
+| API, worker and service integration | 7 passed                                                                                               |
+| Playwright Chromium                 | 5 passed across the production bundle and compiled API                                                 |
+| Python and FastAPI                  | 11 passed. `pip check` reported no broken requirements                                                 |
+| Dependency audits                   | Zero reported npm and Python advisories after updating the Python tooling                              |
+| Compose syntax                      | Core, sample and monitoring profiles validated. Docker daemon unavailable for image builds and startup |
+| Windows startup and stop            | PowerShell setup started the compiled stack and the sample. Stop released the managed service ports    |
+
+| Local workload      |      Count | Concurrency | Requests/s |      p50 |      p95 |      p99 | Errors |
+| ------------------- | ---------: | ----------: | ---------: | -------: | -------: | -------: | -----: |
+| Telemetry ingestion | 40 batches |           4 |     297.39 | 12.00 ms | 16.08 ms | 18.07 ms |      0 |
+| Dashboard reads     |  120 reads |           8 |     105.50 | 76.53 ms | 84.67 ms | 88.83 ms |      0 |
+
+All 800 observations were visible through the dashboard after **419.01 ms** including queue processing and polling. This was a loopback burst on one Windows host. The test used Windows, Node 24.14.1, npm 11.11.0, Python 3.10.11 and 3.14.0, MongoDB 8.0.23, Redis 7.4.9, and Chromium through Playwright 1.65.1. [Testing](TESTING.md) · [Performance](PERFORMANCE.md)
+
+## 7. AI engineering and evaluation
+
+Credential-free deterministic analysis passed **5 of 5** labelled cases. The final verification run reported **0.301 ms p95** for the in-process deterministic engine. The browser and integration evidence runs went through the API, Redis, worker, MongoDB and FastAPI. The evaluator's in-process number measures a different boundary.
+
+Real local Ollama inference completed a persisted database investigation and a cited incident-scoped assistant answer. The investigation took **119.638 seconds over two attempts**, including a **55.679-second** completing attempt. The assistant took **5.362 seconds**. The `qwen2.5-coder:7b` evaluation returned four structurally valid responses and passed **2 of 5** full cases at **27.108 seconds p95**. OpenAI-compatible hosted inference, Gemini and Atlas semantic retrieval require external credentials or infrastructure. [AI measurements and case outcomes](AI_ENGINEERING.md) · [RAG pipeline](RAG_PIPELINE.md) · [Investigation tools](AGENT_WORKFLOW.md)
+
+## 8. Security findings
+
+The handover fixed shared credential/session rate limits, incomplete text redaction for quoted credentials and Basic authorization, and validation of IDs beyond the actual live provider input. The pre-fix Python environment audit flagged three packaging or audit-tool dependencies. The isolated post-fix scans reported zero known advisories. The live integration covered authorization, rotation and revocation, replay denial, webhook signature fixtures, key scope, tenant-filtered MongoDB indexes, and evidence isolation. [Security audit](SECURITY.md)
+
+## 9. Screenshots and visual verification
+
+![SentraOps overview against the production bundle](screenshots/overview-1440.png)
+
+- [Landing](screenshots/landing-1440.png), [dark overview](screenshots/overview-1440.png), and [light overview](screenshots/overview-light-1440.png).
+- [1920×1080](screenshots/overview-1920.png), [1280×800](screenshots/overview-1280.png), [768×1024](screenshots/overview-768.png), and [390×844](screenshots/overview-390.png).
+- [Incident investigation](screenshots/investigation-1440.png), [evidence explorer](screenshots/investigation-evidence-1440.png), [analytics](screenshots/analytics-1440.png), and [audit log](screenshots/audit-1440.png).
+
+The visual pass opened 27 public, workspace and detail views in Chromium. The automated workspace matrix covered five widths and checked navigation and overflow. A separate control pass exercised application keys and edits, GitHub configuration, service and deployment forms, settings, team invitations, knowledge versions and removal, filtering and exports, notifications, incident assignment, and every Demo Lab scenario control. Screens show simulated data. Cross-browser, screen-reader and exhaustive form-state coverage remain open.
+
+## 10. Credentials, limitations and deployment readiness
+
+The local demo runs without paid services. Hosted models use `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, and optional `AI_BASE_URL`. The private service shares an independent `AI_SHARED_SECRET` with Express and the worker. Atlas adds `ATLAS_VECTOR_INDEX` and optional `EMBEDDING_MODEL`. GitHub OAuth uses `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, and `GITHUB_CALLBACK_URL`. Real GitHub events need a separately configured webhook and matching signing secret. External password reset uses `SMTP_URL` and `MAIL_FROM`. [Exact AI setup](AI_ENGINEERING.md) · [Deployment settings](DEPLOYMENT.md)
+
+The native build is reproducible and the Docker and AWS artifacts are ready for a staging run. Production rollout still needs image builds, target TLS and private networking, provider checks, backups and restore validation, sustained load, and staging fault tests. API and worker cross-collection updates are a remaining consistency boundary. No paid resources were provisioned and no changes were pushed. [Known issues](KNOWN_ISSUES.md)

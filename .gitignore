@@ -1,0 +1,48 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.runtime/
+.venv/
+__pycache__/
+.pytest_cache/
+test-results/
+playwright-report/
+*.log
+.coverage
+
+# Additional build and cache files
+coverage/
+.vite/
+.cache/
+*.tsbuildinfo
+*.py[cod]
+.ruff_cache/
+.mypy_cache/
+
+# Local databases
+*.sqlite
+*.sqlite3
+dump.rdb
+appendonly.aof
+mongo-data/
+redis-data/
+
+# AI model weights
+*.gguf
+*.safetensors
+*.pth
+*.ckpt
+
+# Private credentials
+*.pem
+*.key
+secrets/
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+tmp/
+temp/
+

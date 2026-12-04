@@ -1,0 +1,175 @@
+import { Worker, type Job } from "bullmq";
+import { createServer } from "node:http";
+import { z } from "zod";
+import { env } from "../../../packages/config/env.js";
+import { id, telemetryBatch } from "../../../packages/shared/contracts.js";
+import {
+  connectDb,
+  disconnectDb,
+  Documents,
+  Incidents,
+  Investigations,
+  Orgs,
+} from "../../api/src/db.js";
+import { investigate } from "../../api/src/agent.js";
+import { tickDemo } from "../../api/src/demo.js";
+import { detect } from "../../api/src/detection.js";
+import { indexDocument } from "../../api/src/knowledge.js";
+import {
+  broadcast,
+  closeRuntime,
+  logger,
+  notify,
+  queue,
+  redisConnection,
+  redisPing,
+} from "../../api/src/runtime.js";
+import { enqueueReport, generateReport } from "../../api/src/reports.js";
+import { storeTelemetry } from "../../api/src/telemetry.js";
+
+await connectDb();
+const scope = z.object({ orgId: id });
+const connection = redisConnection(true);
+connection.on("error", (error) => logger.warn({ error: error.message }, "Worker connection lost"));
+const worker = new Worker(
+  env.QUEUE_PREFIX + "-operations",
+  async (job) => {
+    if (job.name === "tick") {
+      const cutoff = new Date(Date.now() - 3600000);
+      const orgs = await Orgs.find({
+        $or: [{ demo: false }, { demo: true, createdAt: { $gte: cutoff } }],
+      })
+        .select("_id")
+        .lean();
+      for (const org of orgs) {
+        await queue.add(
+          "detect",
+          { orgId: org._id },
+          { jobId: "scheduled-" + org._id + "-" + job.id?.split(":").at(-1) },
+        );
+        const pending = await Incidents.find({ orgId: org._id, reportState: "pending" })
+          .limit(25)
+          .select("_id")
+          .lean();
+        for (const incident of pending) await enqueueReport(org._id, incident._id);
+      }
+      await tickDemo();
+      return;
+    }
+    const { orgId } = scope.parse(job.data);
+    switch (job.name) {
+      case "telemetry": {
+        const { appId, events } = telemetryBatch.extend({ appId: id, orgId: id }).parse(job.data);
+        await storeTelemetry(orgId, appId, events);
+        break;
+      }
+      case "detect": {
+        const { serviceIds } = scope
+          .extend({ serviceIds: z.array(id).max(500).optional() })
+          .parse(job.data);
+        await detect(orgId, serviceIds);
+        break;
+      }
+      case "index": {
+        const { documentId, version } = scope
+          .extend({ documentId: id, version: z.number().int().positive() })
+          .parse(job.data);
+        await indexDocument(orgId, documentId, version);
+        break;
+      }
+      case "investigate": {
+        const { investigationId } = scope.extend({ investigationId: id }).parse(job.data);
+        await investigate(orgId, investigationId);
+        break;
+      }
+      case "notify": {
+        const data = scope
+          .extend({
+            title: z.string().max(300),
+            dedupe: z.string().max(130),
+            incidentId: id.optional(),
+            userId: id.optional(),
+          })
+          .parse(job.data);
+        await notify(orgId, data.title, data.dedupe, data.incidentId, data.userId);
+        break;
+      }
+      case "report": {
+        const { incidentId } = scope.extend({ incidentId: id }).parse(job.data);
+        await generateReport(orgId, incidentId);
+        break;
+      }
+      default:
+        throw new Error("Unknown job type: " + job.name);
+    }
+  },
+  { connection, concurrency: env.WORKER_CONCURRENCY, lockDuration: 60000 },
+);
+const aiWorker = new Worker(
+  env.QUEUE_PREFIX + "-ai",
+  async (job) => {
+    if (job.name !== "investigate") throw new Error("Unknown AI job type");
+    const { orgId, investigationId } = scope.extend({ investigationId: id }).parse(job.data);
+    await investigate(orgId, investigationId);
+  },
+  { connection, concurrency: 1, lockDuration: 60000 },
+);
+aiWorker.on("error", (error) => logger.error({ error: error.message }, "AI worker error"));
+worker.on("error", (error) => logger.error({ error: error.message }, "Worker error"));
+function recordFailure(job: Job | undefined, error: Error) {
+  if (!job) return;
+  logger.warn(
+    { id: job.id, kind: job.name, attempt: job.attemptsMade, error: error.message },
+    "Job failed",
+  );
+  if (job.attemptsMade < (job.opts.attempts ?? 1)) return;
+  void (async () => {
+    const { orgId } = scope.parse(job.data);
+    if (job.name === "investigate") {
+      await Investigations.updateOne(
+        { orgId, _id: job.data.investigationId, state: { $in: ["queued", "running"] } },
+        { $set: { state: "failed" } },
+      );
+      await broadcast(orgId, "incidents");
+    }
+    if (job.name === "index") {
+      await Documents.updateOne(
+        { orgId, _id: job.data.documentId, version: job.data.version, state: "pending" },
+        { $set: { state: "failed" } },
+      );
+      await broadcast(orgId, "knowledge");
+    }
+  })().catch(() => logger.warn("Could not record terminal job state"));
+}
+worker.on("failed", recordFailure);
+aiWorker.on("failed", recordFailure);
+await Promise.all([worker.waitUntilReady(), aiWorker.waitUntilReady()]);
+await queue.upsertJobScheduler("heartbeat-and-demo", { every: 30000 }, { name: "tick", data: {} });
+const health = createServer((request, response) => {
+  if (request.url !== "/ready" && request.url !== "/health") {
+    response.writeHead(404).end();
+    return;
+  }
+  void redisPing().then(
+    () => response.writeHead(worker.isRunning() && aiWorker.isRunning() ? 200 : 503).end(),
+    () => response.writeHead(503).end(),
+  );
+});
+health.listen(env.WORKER_PORT, env.HOST, () =>
+  logger.info({ port: env.WORKER_PORT }, "SentraOps worker ready"),
+);
+let shuttingDown = false;
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  const limit = setTimeout(() => process.exit(1), 45000);
+  limit.unref();
+  await Promise.all([worker.close(), aiWorker.close()]);
+  health.close();
+  connection.disconnect();
+  await closeRuntime();
+  await disconnectDb();
+  clearTimeout(limit);
+}
+process.once("SIGINT", () => void shutdown());
+process.once("SIGTERM", () => void shutdown());
