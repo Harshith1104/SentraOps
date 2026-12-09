@@ -128,6 +128,8 @@ for (const [method, path, summary] of [
   ["post", "/reliability/objectives", "Create a service reliability objective"],
   ["get", "/reliability/objectives/{objectiveId}", "Read rolling error budgets and burn episodes"],
   ["put", "/reliability/objectives/{objectiveId}", "Publish a new objective revision"],
+  ["get", "/traces", "Search recorded service traces"],
+  ["get", "/traces/{traceId}", "Reconstruct a scoped trace waterfall"],
   ["patch", "/investigations/{investigationId}", "Cancel or review an investigation"],
   ["get", "/rules", "Read monitoring rules"],
   ["get", "/knowledge", "List, retrieve, or inspect knowledge documents"],

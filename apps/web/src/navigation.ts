@@ -4,6 +4,7 @@ import {
   BookOpen,
   Boxes,
   ChartNoAxesCombined,
+  ChartGantt,
   FlaskConical,
   GitBranch,
   Layers3,
@@ -30,6 +31,7 @@ export const navigation = [
       { label: "Observability", route: "/observability", icon: Activity },
       { label: "Reliability", route: "/reliability", icon: Gauge },
       { label: "Logs Explorer", route: "/logs", icon: ListFilter },
+      { label: "Traces", route: "/traces", icon: ChartGantt },
     ],
   },
   {

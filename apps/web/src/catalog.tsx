@@ -1092,9 +1092,14 @@ export function Logs() {
               </Link>
             </div>
             {selected.traceId && (
-              <Link className="text-link mono" to={"/logs?traceId=" + selected.traceId}>
-                View trace {selected.traceId}
-              </Link>
+              <>
+                <Link className="text-link mono" to={"/logs?traceId=" + selected.traceId}>
+                  View trace {selected.traceId}
+                </Link>
+                <Link className="text-link" to={"/traces?traceId=" + selected.traceId}>
+                  Open request waterfall
+                </Link>
+              </>
             )}
             <pre className="inspector-data">
               {JSON.stringify(selected.attributes ?? {}, null, 2)}

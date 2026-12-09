@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { traceIdentifier, traceSpan } from "./traces.js";
 
 export const roles = ["viewer", "engineer", "admin", "owner"] as const;
 export const roleSchema = z.enum(roles);
@@ -74,6 +75,7 @@ export const telemetry = z
       .string()
       .regex(/^[a-f0-9]{32}$/i)
       .optional(),
+    span: traceSpan.optional(),
     durationMs: z.number().min(0).max(3_600_000).optional(),
     statusCode: z.number().int().min(100).max(599).optional(),
     cpu: z.number().min(0).max(100).optional(),
@@ -93,6 +95,22 @@ export const telemetry = z
       ctx.addIssue({ code: "custom", message: "Logs require a level and message." });
     if (event.kind === "trace" && !event.traceId)
       ctx.addIssue({ code: "custom", message: "Traces require a traceId." });
+    if (event.span) {
+      const duration = Date.parse(event.span.endTimestamp) - Date.parse(event.timestamp);
+      if (
+        event.kind !== "trace" ||
+        !traceIdentifier.safeParse(event.traceId).success ||
+        event.span.spanId === event.span.parentSpanId ||
+        duration < 0 ||
+        duration > 3_600_000 ||
+        (event.durationMs !== undefined && Math.abs(duration - event.durationMs) > 1)
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["span"],
+          message: "Invalid span identity, parent or timing.",
+        });
+    }
     if (event.kind === "resource" && event.cpu === undefined && event.memoryMb === undefined)
       ctx.addIssue({ code: "custom", message: "Resource samples require CPU or memory." });
     if (event.attributes && Object.keys(event.attributes).length > 24)

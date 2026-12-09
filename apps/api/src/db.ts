@@ -10,6 +10,7 @@ import type {
   ToolActivity,
 } from "../../../packages/shared/contracts.js";
 import type { ObjectiveSettings } from "../../../packages/shared/reliability.js";
+import type { TraceSpan } from "../../../packages/shared/traces.js";
 
 type RecordBase = { _id: string; createdAt: Date; updatedAt: Date };
 type Tenant = RecordBase & { orgId: string };
@@ -153,6 +154,7 @@ export type Observation = Tenant & {
   level?: string;
   message?: string;
   traceId?: string;
+  span?: TraceSpan;
   durationMs?: number;
   statusCode?: number;
   cpu?: number;
@@ -173,6 +175,7 @@ export const Telemetry = model<Observation>(
     level: String,
     message: String,
     traceId: String,
+    span: mixed,
     durationMs: Number,
     statusCode: Number,
     cpu: Number,

@@ -14,6 +14,13 @@
 - Added availability and latency objectives in `reliability.ts`, `db.ts`, `packages/shared/reliability.ts` and the lazy Reliability route. The live integration fixture verified 12 eligible unique observations, excluded a pre-revision event, and kept one burn episode and notification across two worker ticks. Compiled builds, typecheck, lint and targeted Chrome workflows for the original incident and objective form passed. [Reliability](RELIABILITY.md)
 - Next task is the Trace explorer. Verify request spans, parent relationships and links with the independently instrumented sample and `npm.cmd run test:integration`.
 
+## Trace milestone · 9 December 2026
+
+- `5d7df52` (driver upgrade) and `b6ec76c` (Reliability) are on GitHub. Both GitHub jobs for `b6ec76c` passed, including the containerized simulated resolution and restart.
+- Added structured traces to the existing telemetry schema, SDK and Trace route. The independent sample sent real checkout and inventory HTTP spans with a shared trace identity, a parent relationship and correlated logs. The fixture also verified a failed dependency response and cross-tenant denial. Demo Lab spans remain labelled simulated.
+- Lint, typecheck, compiled builds, 21 unit checks, the focused SDK integration check and the Chromium trace workflow passed. [Trace design and demo](TRACING.md)
+- Next task is Impact in the existing Services topology. Use the same registered dependencies, validate graph scope and verify a simulated database failure from the incident.
+
 ## Release verification checkpoint · 8 December 2026
 
 - Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.

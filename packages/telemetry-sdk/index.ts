@@ -1,13 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { trace } from "@opentelemetry/api";
 import type { TelemetryEvent } from "../shared/contracts.js";
+import type { TraceSpan } from "../shared/traces.js";
 
 type Sample = Omit<TelemetryEvent, "eventId" | "serviceId" | "timestamp">;
 export class SentraOps {
   private pending: TelemetryEvent[] = [];
   private inflight?: Promise<void>;
   constructor(private config: { url: string; key: string; serviceId: string; maxQueue?: number }) {}
-  record(sample: Sample) {
+  record(sample: Sample, timestamp = new Date()) {
     if (this.pending.length >= (this.config.maxQueue ?? 1000))
       throw new Error("SentraOps buffer is full.");
     const span = trace.getActiveSpan()?.spanContext();
@@ -17,8 +18,25 @@ export class SentraOps {
         sample.traceId ?? (span && /[1-9a-f]/i.test(span.traceId) ? span.traceId : undefined),
       eventId: randomUUID(),
       serviceId: this.config.serviceId,
-      timestamp: new Date().toISOString(),
+      timestamp: timestamp.toISOString(),
     });
+  }
+  recordSpan(
+    traceId: string,
+    span: TraceSpan,
+    startedAt: Date,
+    metadata: Pick<Sample, "message" | "attributes"> = {},
+  ) {
+    this.record(
+      {
+        ...metadata,
+        kind: "trace",
+        traceId,
+        span,
+        durationMs: Date.parse(span.endTimestamp) - startedAt.getTime(),
+      },
+      startedAt,
+    );
   }
   async flush() {
     if (this.inflight) return this.inflight;

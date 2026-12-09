@@ -283,6 +283,29 @@ test("opens a measured reliability budget and configures a latency objective", a
   await page.getByRole("button", { name: "Save revision" }).click();
   await expect(page.getByText("inventory-db · 24h rolling · Revision 2")).toBeVisible();
 });
+test("filters recorded spans and opens the scoped waterfall and its inspector", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore live demo" }).click();
+  await expect(page.locator(".chart-frame .recharts-area-curve")).toBeVisible();
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Traces", exact: true }).click();
+  await page.getByRole("combobox", { name: "Trace status" }).selectOption("error");
+  const recent = page.getByRole("navigation", { name: "Recorded traces" }).getByRole("button");
+  await expect(recent.first()).toBeVisible();
+  await recent.first().click();
+  const waterfall = page.getByRole("region", { name: "Request waterfall" });
+  await expect(waterfall).toContainText("Failed");
+  await screenshot(page, "trace-1440");
+  await waterfall.getByRole("button", { name: "GET /demo/", exact: false }).click();
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText("Span ID");
+  await page.keyboard.press("Escape");
+  await expect(panel).toBeHidden();
+  await page.getByRole("link", { name: "Correlated logs", exact: true }).click();
+  await expect(page).toHaveURL(/\/logs\?traceId=[a-f0-9]{32}/);
+});
 test("checks dashboard charts, theme, navigation and overflow at five viewport sizes", async ({
   page,
 }) => {
@@ -318,6 +341,7 @@ test("checks dashboard charts, theme, navigation and overflow at five viewport s
     "Services",
     "Observability",
     "Reliability",
+    "Traces",
     "Incidents",
     "AI Investigations",
     "AI Assistant",

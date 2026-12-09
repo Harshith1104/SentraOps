@@ -63,6 +63,9 @@ const Analytics = lazy(() =>
 const Reliability = lazy(() =>
   import("./reliability.js").then(({ Reliability }) => ({ default: Reliability })),
 );
+const TraceExplorer = lazy(() =>
+  import("./trace-explorer.js").then(({ TraceExplorer }) => ({ default: TraceExplorer })),
+);
 
 const envOptions = [
   { value: "", label: "All envs" },
@@ -569,6 +572,7 @@ function WorkspaceChrome({
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/observability" element={<Dashboard detail />} />
               <Route path="/reliability" element={<Reliability />} />
+              <Route path="/traces" element={<TraceExplorer />} />
               <Route path="/logs" element={<Logs />} />
               <Route path="/incidents" element={<IncidentsPage />} />
               <Route path="/incidents/:incidentId" element={<IncidentDetail />} />

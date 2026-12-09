@@ -250,6 +250,7 @@ export async function enqueueTelemetry(orgId: string, appId: string, events: Tel
     ...event,
     message: event.message ? redactText(event.message) : undefined,
     attributes: cleanAttributes(event.attributes),
+    ...(event.span ? { span: { ...event.span, name: redactText(event.span.name) } } : {}),
   }));
   const jobId = hash(orgId + appId + [...unique.keys()].sort().join(""));
   await queue.add("telemetry", { orgId, appId, events: cleaned }, { jobId });

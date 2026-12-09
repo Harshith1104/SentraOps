@@ -132,6 +132,14 @@ export function makeSamples(
         durationMs,
         statusCode,
         message: "HTTP request span for " + serviceName,
+        span: {
+          spanId: randomBytes(8).toString("hex"),
+          name: "GET /demo/" + serviceName,
+          kind: "server",
+          status: failing ? "error" : "ok",
+          endTimestamp: new Date(at + durationMs).toISOString(),
+        },
+        attributes: { simulated: true },
       });
     }
   }

@@ -65,6 +65,18 @@ test("the sample SDK sends scoped telemetry with a real OpenTelemetry trace ID",
       })
       .expect(201)
   ).body;
+  const inventory = (
+    await client
+      .post(prefix + "/services")
+      .set(headers)
+      .send({
+        appId: app.application._id,
+        name: "SDK inventory",
+        type: "api",
+        environment: "development",
+      })
+      .expect(201)
+  ).body;
   const sinkPort = await listen(sink);
   const reservation = createServer();
   const samplePort = await listen(reservation);
@@ -83,6 +95,8 @@ test("the sample SDK sends scoped telemetry with a real OpenTelemetry trace ID",
         ...process.env,
         SAMPLE_API_URL: base,
         SAMPLE_SERVICE_ID: service._id,
+        SAMPLE_DEPENDENCY_SERVICE_ID: inventory._id,
+        SAMPLE_FAULT: "true",
         SAMPLE_API_KEY: app.key.value,
         SAMPLE_PORT: String(samplePort),
         OTEL_SERVICE_NAME: "sentraops-sdk-fixture",
@@ -117,6 +131,56 @@ test("the sample SDK sends scoped telemetry with a real OpenTelemetry trace ID",
         { timeout: 7500 },
       )
       .toBe(traceId);
+    const traceResult = async (trace: string) =>
+      (await client.get(prefix + "/traces/" + trace).set(headers)).body;
+    await expect
+      .poll(async () => (await traceResult(traceId!)).spans?.length, { timeout: 7500 })
+      .toBe(2);
+    const recorded = await traceResult(traceId!);
+    expect(recorded.complete).toBe(true);
+    const [root, child] = recorded.spans;
+    expect(root.serviceId).toBe(service._id);
+    expect(child).toMatchObject({
+      serviceId: inventory._id,
+      parentSpanId: root.spanId,
+      relationship: "child",
+      status: "ok",
+    });
+    expect(recorded.elapsedMs).toBe(root.durationMs);
+    expect(root.exclusiveMs).toBe(root.durationMs - child.durationMs);
+    expect(recorded.logs).toContainEqual(
+      expect.objectContaining({ message: "Simulated inventory request served" }),
+    );
+    const foreign = (
+      await client
+        .post("/api/v1/orgs")
+        .set(headers)
+        .send({ name: "Separate trace workspace" })
+        .expect(201)
+    ).body;
+    await client
+      .get("/api/v1/orgs/" + foreign._id + "/traces/" + traceId)
+      .set(headers)
+      .expect(404);
+    const fault = await fetch(
+      "http://127.0.0.1:" + samplePort + "/demo/checkout-api?fault=database_timeout",
+    );
+    expect(fault.status).toBe(503);
+    const faultTrace = fault.headers.get("x-trace-id")!;
+    await expect
+      .poll(async () => (await traceResult(faultTrace)).spans?.length, { timeout: 7500 })
+      .toBe(2);
+    expect((await traceResult(faultTrace)).spans[1]).toMatchObject({
+      serviceId: inventory._id,
+      status: "error",
+    });
+    const failures = await client
+      .get(prefix + "/traces?status=error&serviceId=" + inventory._id)
+      .set(headers)
+      .expect(200);
+    expect(failures.body.items.map((row: { traceId: string }) => row.traceId)).toEqual([
+      faultTrace,
+    ]);
     await expect
       .poll(
         () => packets.filter((packet) => packet.path === "/v1/traces" && packet.bytes > 40).length,
