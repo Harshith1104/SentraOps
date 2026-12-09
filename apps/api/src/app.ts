@@ -21,6 +21,7 @@ import { knowledgeRouter } from "./knowledge.js";
 import { reliabilityRouter } from "./reliability.js";
 import { tracesRouter } from "./trace-explorer.js";
 import { impactRouter } from "./impact.js";
+import { deploymentImpactRouter } from "./deployment-impact.js";
 import { demoPublic, demoRouter } from "./demo.js";
 import { Notifications } from "./db.js";
 import { orgRouter, settingsRouter } from "./organizations.js";
@@ -144,6 +145,7 @@ export function createApp() {
     reliabilityRouter,
     tracesRouter,
     impactRouter,
+    deploymentImpactRouter,
   );
   workspace.get("/capabilities", (_req, res) =>
     res.json({

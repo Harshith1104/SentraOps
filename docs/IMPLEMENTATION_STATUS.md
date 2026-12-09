@@ -27,6 +27,12 @@
 - 23 unit and 10 live integration checks passed, including cycles, multiple roots, scoped paths and observed-only two-service trace edges. Chromium identified potential checkout and gateway impact from a simulated inventory database failure and finished the original investigation and resolution workflow. Lint, typecheck and builds passed.
 - Next task is deployment comparison using the existing records and indexed request telemetry. Exercise the manual submission and signed GitHub fixtures, then add Demo Lab remediation and incident replay.
 
+## Change milestone · 9 December 2026
+
+- Impact was pushed as `877901f` and both GitHub checks passed. Deployment comparison uses 30-minute before and after windows, at least 20 eligible requests per window and fixed error/latency thresholds. The inspector labels temporal regressions, incomplete windows and overlapping changes. Chart markers use deployment records returned by the existing dashboard query.
+- Signed fixtures verified repository association, successful-deployment timestamps, logical duplicate handling and rejection of a mismatched signature. A filtered dashboard kept unrelated application releases out of its markers. 25 unit and 11 live integration checks passed. Compiled Chromium recorded a simulated release, triggered inventory degradation, showed the possible regression and opened its telemetry.
+- Next task is human-approved Demo Lab remediation with immutable binding, worker retry verification and a read-only incident replay.
+
 ## Release verification checkpoint · 8 December 2026
 
 - Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.

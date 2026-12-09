@@ -131,6 +131,11 @@ for (const [method, path, summary] of [
   ["get", "/traces", "Search recorded service traces"],
   ["get", "/traces/{traceId}", "Reconstruct a scoped trace waterfall"],
   ["get", "/topology/impact", "Inspect declared dependency paths and observed trace relationships"],
+  [
+    "get",
+    "/deployments/{deploymentId}/impact",
+    "Compare scoped requests before and after a deployment",
+  ],
   ["patch", "/investigations/{investigationId}", "Cancel or review an investigation"],
   ["get", "/rules", "Read monitoring rules"],
   ["get", "/knowledge", "List, retrieve, or inspect knowledge documents"],

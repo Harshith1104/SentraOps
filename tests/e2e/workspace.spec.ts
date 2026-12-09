@@ -118,13 +118,35 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(page.locator(".chart-frame .recharts-area-curve")).toBeVisible();
   await expect(page.getByText("Live updates", { exact: true })).toBeVisible();
   await screenshot(page, "overview-1440");
-  await page.getByRole("link", { name: "Open Demo Lab" }).click();
+  const primaryNav = page.getByRole("navigation", { name: "Main navigation" });
+  await primaryNav.getByRole("link", { name: "Deployments", exact: true }).click();
+  await page.getByRole("button", { name: "Record deployment" }).click();
+  const releaseForm = page.getByRole("dialog", { name: "Record deployment" });
+  await releaseForm
+    .getByRole("combobox", { name: "Service (optional)" })
+    .selectOption({ label: "inventory-db · production" });
+  await releaseForm.getByLabel("Version", { exact: true }).fill("simulated-inventory-release");
+  await releaseForm.getByRole("button", { name: "Record deployment" }).click();
+  await expect(
+    page.getByRole("link", { name: "simulated-inventory-release", exact: true }),
+  ).toBeVisible();
+  await primaryNav.getByRole("link", { name: "Demo Lab", exact: true }).click();
   await page.getByRole("button", { name: "Trigger database timeout" }).click();
   await expect(page.getByText("Simulated telemetry queued")).toBeVisible();
   await expect(page.getByText(/Simulated observations stored/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Open detected incident" })).toBeVisible();
   await screenshot(page, "demo-lab-1440");
-  await page.getByRole("link", { name: "Open incidents" }).click();
+  await primaryNav.getByRole("link", { name: "Deployments", exact: true }).click();
+  await page.getByRole("link", { name: "simulated-inventory-release", exact: true }).click();
+  await expect(page.getByText("Possible regression", { exact: true })).toBeVisible();
+  await screenshot(page, "deployment-impact-1440");
+  await page.getByRole("link", { name: "Open telemetry chart" }).click();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Deployment markers" })
+      .getByRole("link", { name: "Deployment simulated-inventory-release" }),
+  ).toBeVisible();
+  await primaryNav.getByRole("link", { name: "Incidents", exact: true }).click();
   await page.getByRole("link", { name: "Database connectivity failure inventory-db" }).click();
   await page.getByRole("link", { name: "Potential blast radius" }).click();
   const impacted = page.getByRole("region", { name: "Potentially affected dependents" });

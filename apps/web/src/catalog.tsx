@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Boxes,
@@ -48,6 +48,12 @@ import {
 } from "./ui.js";
 
 import { ServiceTopology } from "./topology.js";
+
+const DeploymentComparison = lazy(() =>
+  import("./deployment-comparison.js").then(({ DeploymentComparison }) => ({
+    default: DeploymentComparison,
+  })),
+);
 
 interface Key {
   _id: string;
@@ -1157,16 +1163,6 @@ export function DeploymentsPage() {
   );
   const [write, result] = useWrite();
   const selected = record ? data.data?.[0] : undefined;
-  const related = useRead<{ items: Incident[] }>(
-    path("/incidents") +
-      queryString({
-        serviceId: selected?.serviceId,
-        appId: selected?.appId,
-        environment: selected?.environment,
-        hours: 168,
-      }),
-    { skip: !selected },
-  );
   const appNames = new Map(apps.data?.map((item) => [item._id, item.name]));
   const toast = useToast();
   async function recordDeployment(formData: FormData) {
@@ -1335,6 +1331,12 @@ export function DeploymentsPage() {
               <span>Recorded</span>
               <strong>{calendar(selected.at)}</strong>
             </div>
+            {selected.repository && (
+              <div className="data-pair">
+                <span>Repository</span>
+                <strong>{selected.repository}</strong>
+              </div>
+            )}
             {selected.commit && (
               <Field label="Commit SHA">
                 <input readOnly value={selected.commit} />
@@ -1348,22 +1350,9 @@ export function DeploymentsPage() {
                 ))}
               </details>
             )}
-            <h3>Recent incidents in the same scope</h3>
-            {related.isFetching && !related.data ? (
-              <Skeleton />
-            ) : related.error ? (
-              <Problem message={apiError(related.error)} retry={() => void related.refetch()} />
-            ) : related.data?.items.length ? (
-              <div className="form">
-                {related.data.items.slice(0, 5).map((item) => (
-                  <Link className="text-link" key={item._id} to={"/incidents/" + item._id}>
-                    {item.title} · {calendar(item.detectedAt)}
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <p className="muted">No incidents recorded in the last seven days.</p>
-            )}
+            <Suspense fallback={<Skeleton />}>
+              <DeploymentComparison deployment={selected} />
+            </Suspense>
           </div>
         </Inspector>
       )}

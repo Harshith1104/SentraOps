@@ -299,6 +299,7 @@ export interface Deployment {
   _id: string;
   appId: string;
   serviceId?: string;
+  repository?: string;
   version: string;
   environment: string;
   commit: string;

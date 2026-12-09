@@ -462,6 +462,8 @@ export const Deployments = model<
     source: string;
     delivery?: string;
     fingerprint?: string;
+    repository?: string;
+    eventKey?: string;
   }
 >(
   "Deployment",
@@ -478,9 +480,16 @@ export const Deployments = model<
     source: required,
     delivery: String,
     fingerprint: String,
+    repository: String,
+    eventKey: String,
   },
   [
     [{ orgId: 1, at: -1 }],
+    [{ orgId: 1, appId: 1, environment: 1, at: -1 }],
+    [
+      { orgId: 1, appId: 1, eventKey: 1 },
+      { unique: true, partialFilterExpression: { eventKey: { $type: "string" } } },
+    ],
     [
       { orgId: 1, appId: 1, delivery: 1 },
       { unique: true, partialFilterExpression: { delivery: { $type: "string" } } },

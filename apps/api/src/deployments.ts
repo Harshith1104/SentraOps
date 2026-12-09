@@ -9,6 +9,7 @@ import { Router, raw } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { environment, id } from "../../../packages/shared/contracts.js";
+import { deploymentInput } from "../../../packages/shared/change.js";
 import { env } from "../../../packages/config/env.js";
 import { Apps, Deployments, Services } from "./db.js";
 import { requireRole } from "./auth.js";
@@ -65,22 +66,11 @@ deployRouter.get("/deployments", async (req, res) => {
   );
 });
 deployRouter.post("/deployments", requireRole("engineer"), async (req, res) => {
-  const input = parse(
-    z
-      .object({
-        appId: id,
-        serviceId: id.optional(),
-        environment,
-        version: oneLine,
-        commit: commit.optional(),
-        message: z.string().max(600).default(""),
-        files: z.array(z.string().max(240)).max(100).default([]),
-      })
-      .strict(),
-    req.body,
-  );
+  const input = parse(deploymentInput, req.body);
   const { orgId } = req.tenant;
-  await findOr404(Apps.findOne({ _id: input.appId, orgId }).lean());
+  const application = await findOr404(
+    Apps.findOne({ _id: input.appId, orgId }).select("repository").lean(),
+  );
   if (input.serviceId)
     await findOr404(
       Services.findOne({
@@ -92,6 +82,7 @@ deployRouter.post("/deployments", requireRole("engineer"), async (req, res) => {
     );
   const deployment = await Deployments.create({
     ...input,
+    repository: application.repository,
     message: redactText(input.message),
     files: input.files.map(redactText),
     orgId,
@@ -155,12 +146,16 @@ const push = z.object({
 const deploy = z.object({
   repository: repo,
   deployment: z.object({
-    id: z.number(),
+    id: z.number().int().positive(),
     sha: commit,
     ref: oneLine,
     created_at: z.iso.datetime({ offset: true }),
   }),
-  deployment_status: z.object({ state: z.string(), environment: environment.optional() }),
+  deployment_status: z.object({
+    state: z.string(),
+    environment: environment.optional(),
+    created_at: z.iso.datetime({ offset: true }).optional(),
+  }),
 });
 webhooks.post(
   "/github/:appId",
@@ -213,25 +208,29 @@ webhooks.post(
     } else if (type === "deployment_status") {
       const item = parse(deploy, body);
       if (item.deployment_status.state !== "success") return res.sendStatus(204);
+      const target = item.deployment_status.environment ?? "production";
       data = {
         repository: item.repository.full_name,
         version: item.deployment.ref,
-        environment: item.deployment_status.environment ?? "production",
+        environment: target,
         commit: item.deployment.sha,
         message: "GitHub deployment completed",
         files: [],
-        at: new Date(item.deployment.created_at),
+        at: new Date(item.deployment_status.created_at ?? item.deployment.created_at),
         source: "github-deployment",
+        eventKey: hash("github-deployment:" + item.deployment.id + ":" + target),
       };
     } else return res.sendStatus(204);
     if (data.repository.toLowerCase() !== app.repository?.toLowerCase())
       throw new HttpError(422, "Repository is not connected to this application.");
-    if (Math.abs(Date.now() - data.at.getTime()) > 7 * 86400000)
+    const age = Date.now() - data.at.getTime();
+    if (age > 7 * 86400000 || age < -300000)
       throw new HttpError(422, "GitHub event is outside the replay window.");
     const { repository, ...entry } = data;
     try {
       await Deployments.create({
         ...entry,
+        repository,
         orgId: app.orgId,
         appId,
         delivery,

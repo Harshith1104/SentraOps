@@ -435,6 +435,45 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
       .send(payload)
       .expect(204);
     expect((await client.get(org("/deployments")).set(auth()).expect(200)).body).toHaveLength(1);
+    const deploymentStatus = {
+      repository: { full_name: "sentraops/fixture" },
+      deployment: {
+        id: 120,
+        sha: "abcdef124",
+        ref: "release-fixture",
+        created_at: new Date().toISOString(),
+      },
+      deployment_status: {
+        state: "success",
+        environment: "staging",
+        created_at: new Date().toISOString(),
+      },
+    };
+    function deliverStatus(body: string, mac: string) {
+      return client
+        .post(url + "/webhooks/github/" + appId)
+        .set("Content-Type", "application/json")
+        .set("X-GitHub-Delivery", randomUUID())
+        .set("X-GitHub-Event", "deployment_status")
+        .set("X-Hub-Signature-256", mac)
+        .send(body);
+    }
+    for (const item of [deploymentStatus, { ...deploymentStatus, retry: true }]) {
+      const body = JSON.stringify(item);
+      await deliverStatus(
+        body,
+        "sha256=" + createHmac("sha256", config.body.secret).update(body).digest("hex"),
+      ).expect(204);
+    }
+    await deliverStatus(JSON.stringify(deploymentStatus), signature).expect(401);
+    const changes = (await client.get(org("/deployments")).set(auth()).expect(200)).body;
+    expect(changes).toHaveLength(2);
+    expect(
+      changes.find((item: { source: string }) => item.source === "github-deployment"),
+    ).toMatchObject({
+      repository: "sentraops/fixture",
+      at: deploymentStatus.deployment_status.created_at,
+    });
     incidentId = await until(async () => {
       const items = (await client.get(org("/incidents?severity=critical")).set(auth()).expect(200))
         .body.items;
@@ -605,6 +644,92 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
       .set(auth())
       .expect(404);
   });
+  test("compares recorded deployment windows and limits markers to the selected application", async () => {
+    const app = (
+      await client
+        .post(org("/applications"))
+        .set(auth())
+        .send({
+          name: "Simulated deployment comparison application",
+        })
+        .expect(201)
+    ).body;
+    const service = (
+      await client
+        .post(org("/services"))
+        .set(auth())
+        .send({
+          appId: app.application._id,
+          name: "Simulated release API",
+          environment: "development",
+          type: "api",
+        })
+        .expect(201)
+    ).body;
+    function submit(after: boolean) {
+      const timestamp = new Date(Date.now() - (after ? 0 : 30000)).toISOString();
+      const events = Array.from({ length: 24 }, (_, index) => ({
+        eventId: randomUUID(),
+        serviceId: service._id,
+        kind: "request",
+        timestamp,
+        statusCode: after && index < 12 ? 503 : 200,
+        durationMs: after ? 340 : 100,
+      }));
+      return client
+        .post(url + "/ingest/telemetry")
+        .set(auth(app.key.value))
+        .send({ events })
+        .expect(202);
+    }
+    await submit(false);
+    const release = (
+      await client
+        .post(org("/deployments"))
+        .set(auth())
+        .send({
+          appId: app.application._id,
+          serviceId: service._id,
+          environment: "development",
+          version: "simulated-v2",
+        })
+        .expect(201)
+    ).body;
+    await client
+      .post(org("/deployments"))
+      .set(auth())
+      .send({
+        appId,
+        environment: "development",
+        version: "other-application-release",
+      })
+      .expect(201);
+    await submit(true);
+    const lookup = org("/deployments/" + release._id + "/impact");
+    const comparison = await until(async () => {
+      const body = (await client.get(lookup).set(auth(viewer)).expect(200)).body;
+      return body.incidents.length ? body : undefined;
+    });
+    expect(comparison).toMatchObject({
+      state: "possible_regression",
+      postWindowComplete: false,
+      before: { requests: 24, failures: 0, averageLatencyMs: 100 },
+      after: { requests: 24, failures: 12, averageLatencyMs: 340 },
+      signals: ["error_rate", "latency"],
+      overlappingChanges: [],
+    });
+    const dashboard = (
+      await client.get(org("/dashboard")).query({ serviceId: service._id }).set(auth()).expect(200)
+    ).body;
+    expect(dashboard.deployments.map((item: { version: string }) => item.version)).toEqual([
+      "simulated-v2",
+    ]);
+    await client
+      .get(url + "/orgs/" + foreignOrg + "/deployments/" + release._id + "/impact")
+      .set(auth(viewer))
+      .expect(404);
+  });
+
   test("measures scoped objectives from eligible, deduplicated requests and persists one burn episode", async () => {
     const app = await client
       .post(org("/applications"))

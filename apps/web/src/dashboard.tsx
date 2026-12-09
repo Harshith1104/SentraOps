@@ -25,6 +25,7 @@ import {
   Area,
   AreaChart,
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -172,6 +173,20 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
     { skip: !showErrors },
   );
   const data = result.data;
+  const points = data?.points ?? [];
+  const times = points.map((point) => Date.parse(point.at));
+  const markers = (data?.deployments ?? []).flatMap((deployment) => {
+    if (deployment.source === "github-push") return [];
+    const deployedAt = Date.parse(deployment.at);
+    let left = 0;
+    let right = times.length;
+    while (left < right) {
+      const middle = Math.floor((left + right) / 2);
+      if (times[middle] <= deployedAt) left = middle + 1;
+      else right = middle;
+    }
+    return left > 0 ? [{ ...deployment, bucket: points[left - 1].at }] : [];
+  });
   const loading = !data && result.isFetching;
   function setFilter(key: string, value: string) {
     const params = new URLSearchParams(url);
@@ -423,6 +438,14 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
                     activeDot={{ r: 4, stroke: "var(--panel)", strokeWidth: 2 }}
                     isAnimationActive={false}
                   />
+                  {[...new Set(markers.map((marker) => marker.bucket))].map((bucket) => (
+                    <ReferenceLine
+                      key={bucket}
+                      x={bucket}
+                      stroke="var(--muted)"
+                      strokeDasharray="3 4"
+                    />
+                  ))}
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -440,6 +463,20 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
                   : "Telemetry window"}
             </span>
           </div>
+          {!!markers.length && (
+            <nav aria-label="Deployment markers" className="chart-foot actions">
+              {markers.map((marker) => (
+                <Link
+                  title={calendar(marker.at)}
+                  className="text-link"
+                  key={marker._id}
+                  to={"/deployments?record=" + marker._id}
+                >
+                  Deployment {marker.version}
+                </Link>
+              ))}
+            </nav>
+          )}
           {Boolean(totals?.requests) && (
             <details className="chart-values">
               <summary>View chart values</summary>

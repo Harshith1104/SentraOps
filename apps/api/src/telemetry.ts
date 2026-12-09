@@ -542,6 +542,7 @@ export async function dashboard(
   const activeFilter = { ...shared, active: true };
   const at = withinHours(hours);
   const sampleLimit = 30000;
+  const selectedService = serviceId ? await Services.findOne(serviceFilter).lean() : null;
   const [
     events,
     services,
@@ -558,20 +559,30 @@ export async function dashboard(
       .maxTimeMS(7000)
       .select("kind at durationMs statusCode cpu memoryMb -_id")
       .lean(),
-    Services.find(serviceFilter).sort({ name: 1 }).limit(500).lean(),
+    serviceId
+      ? Promise.resolve(selectedService ? [selectedService] : [])
+      : Services.find(serviceFilter).sort({ name: 1 }).limit(500).lean(),
     Incidents.find({ ...shared, $or: [{ active: true }, { detectedAt: at }] })
       .sort({ active: -1, detectedAt: -1 })
       .limit(8)
       .lean(),
-    Deployments.find({
-      orgId,
-      ...scope,
-      ...(serviceId ? { $or: [{ serviceId }, { serviceId: { $exists: false } }] } : {}),
-      at,
-    })
-      .sort({ at: -1 })
-      .limit(6)
-      .lean(),
+    serviceId && !selectedService
+      ? Promise.resolve([])
+      : Deployments.find({
+          orgId,
+          ...scope,
+          ...(selectedService
+            ? {
+                appId: selectedService.appId,
+                environment: selectedService.environment,
+                $or: [{ serviceId }, { serviceId: { $exists: false } }],
+              }
+            : {}),
+          at,
+        })
+          .sort({ at: -1 })
+          .limit(6)
+          .lean(),
     Incidents.aggregate<{ _id: keyof DashboardData["incidentSeverity"]; count: number }>([
       { $match: activeFilter },
       { $group: { _id: "$severity", count: { $sum: 1 } } },

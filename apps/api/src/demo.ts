@@ -110,11 +110,7 @@ async function applyScenario(
 ) {
   const size = selected === "traffic_spike" ? 165 : selected === "recovery" ? 32 : 36;
   const at = Date.now();
-  return enqueueTelemetry(
-    orgId,
-    appId,
-    makeSamples(serviceId, serviceName, at - 500, size, selected),
-  );
+  return enqueueTelemetry(orgId, appId, makeSamples(serviceId, serviceName, at, size, selected));
 }
 async function initializeDemo(orgId: string) {
   const app = await Apps.create({
