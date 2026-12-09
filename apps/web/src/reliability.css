@@ -1,0 +1,118 @@
+.reliability-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 0.8fr) minmax(0, 2.6fr);
+  align-items: start;
+  gap: 1rem;
+}
+.reliability-main {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.objective-directory nav {
+  display: grid;
+  padding: 0.5rem;
+}
+.objective-choice {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.75rem;
+  text-align: start;
+  border: 1px solid transparent;
+  border-radius: 0.4rem;
+  overflow-wrap: anywhere;
+}
+.objective-choice:hover,
+.objective-choice[aria-current="true"] {
+  background: var(--accent-wash);
+  border-color: var(--border);
+}
+.objective-choice span,
+.objective-choice small,
+.slo-events span {
+  color: var(--muted);
+}
+.reliability-body {
+  padding: 0 1.125rem 1.125rem;
+}
+.reliability-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.slo-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 1rem 0;
+}
+.slo-metrics div {
+  min-width: 0;
+  padding: 0.6rem;
+  border-inline-start: 1px solid var(--border);
+}
+.slo-metrics dt,
+.slo-metrics small {
+  color: var(--muted);
+}
+.slo-metrics dd {
+  margin: 0.25rem 0;
+  font-size: clamp(1.35rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+}
+.slo-budget {
+  display: block;
+  width: 100%;
+  height: 0.55rem;
+  accent-color: var(--accent);
+  margin-bottom: 0.7rem;
+}
+.slo-trend {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: end;
+  gap: 0.3rem;
+  height: 5rem;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 0.45rem;
+}
+.slo-trend li {
+  list-style: none;
+  height: var(--bar-height);
+  background: var(--accent);
+  border-radius: 0.2rem 0.2rem 0 0;
+}
+.slo-trend li[data-observed="false"] {
+  height: 0.6rem;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--border),
+    var(--border) 2px,
+    transparent 2px,
+    transparent 4px
+  );
+}
+.slo-events {
+  margin: 0;
+  padding: 0 1.125rem;
+  list-style: none;
+}
+.slo-events li {
+  display: grid;
+  gap: 0.2rem;
+  padding-block: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+@media (max-width: 760px) {
+  .reliability-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 460px) {
+  .slo-metrics {
+    grid-template-columns: 1fr;
+    gap: 0.2rem;
+  }
+}

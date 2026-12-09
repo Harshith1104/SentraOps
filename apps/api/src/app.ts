@@ -18,6 +18,7 @@ import { deployRouter, webhooks } from "./deployments.js";
 import { catalog, ingestion, observations } from "./telemetry.js";
 import { incidentRouter } from "./incidents.js";
 import { knowledgeRouter } from "./knowledge.js";
+import { reliabilityRouter } from "./reliability.js";
 import { demoPublic, demoRouter } from "./demo.js";
 import { Notifications } from "./db.js";
 import { orgRouter, settingsRouter } from "./organizations.js";
@@ -138,6 +139,7 @@ export function createApp() {
     deployRouter,
     assistantRouter,
     demoRouter,
+    reliabilityRouter,
   );
   workspace.get("/capabilities", (_req, res) =>
     res.json({

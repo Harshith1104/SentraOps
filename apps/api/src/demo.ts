@@ -15,10 +15,11 @@ import {
   makeSamples,
   sampleServices,
 } from "../../../demo/sample-application/scenarios.js";
-import { Apps, Deployments, Documents, Orgs, Services, Users, Versions } from "./db.js";
+import { Apps, Deployments, Documents, Objectives, Orgs, Services, Users, Versions } from "./db.js";
 import { requireRole, signedIn, startSession } from "./auth.js";
 import { createOrg } from "./organizations.js";
 import { enqueueTelemetry } from "./telemetry.js";
+import { simulatedObjective } from "./reliability.js";
 import { audit, findOr404, HttpError, parse, queue } from "./runtime.js";
 
 const ensureEnabled = () => {
@@ -131,6 +132,18 @@ async function initializeDemo(orgId: string) {
     })),
   );
   const now = Date.now();
+  const inventory = services.find((service) => service.name === "inventory-db");
+  if (inventory)
+    await Objectives.create({
+      ...simulatedObjective,
+      orgId,
+      appId: app._id,
+      serviceId: inventory._id,
+      serviceName: inventory.name,
+      environment: inventory.environment,
+      revision: 1,
+      effectiveAt: new Date(now - 86400000),
+    });
   const transactions = services.flatMap((service, serviceIndex) => {
     const events = [];
     for (let bucket = 0; bucket < 48; bucket++) {

@@ -256,6 +256,33 @@ test("opens scoped service search and inspects an unhealthy service's logs by ke
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(errors).toEqual([]);
 });
+test("opens a measured reliability budget and configures a latency objective", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Explore live demo" }).click();
+  await expect(page.locator(".chart-frame .recharts-area-curve")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Main navigation" })
+    .getByRole("link", { name: "Reliability" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Inventory request availability" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Error budget used" })).toBeVisible();
+  await screenshot(page, "reliability-1440");
+  await page.getByRole("button", { name: "Create objective" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("combobox", { name: "Service", exact: true })
+    .selectOption({ label: "inventory-db · production" });
+  await dialog.getByLabel("Objective name").fill("Simulated latency target");
+  await dialog.getByRole("combobox", { name: "Indicator" }).selectOption("latency");
+  await dialog.getByLabel("Latency threshold (ms)").fill("250");
+  await dialog.getByRole("button", { name: "Create objective" }).click();
+  await expect(page.getByRole("heading", { name: "Simulated latency target" })).toBeVisible();
+  await expect(page.getByText("Insufficient data", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit objective" }).click();
+  await page.getByRole("dialog").getByLabel("Target (%)").fill("99.9");
+  await page.getByRole("button", { name: "Save revision" }).click();
+  await expect(page.getByText("inventory-db · 24h rolling · Revision 2")).toBeVisible();
+});
 test("checks dashboard charts, theme, navigation and overflow at five viewport sizes", async ({
   page,
 }) => {
@@ -290,6 +317,7 @@ test("checks dashboard charts, theme, navigation and overflow at five viewport s
     "Applications",
     "Services",
     "Observability",
+    "Reliability",
     "Incidents",
     "AI Investigations",
     "AI Assistant",

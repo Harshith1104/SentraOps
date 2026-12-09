@@ -10,6 +10,7 @@ import {
   Documents,
   Incidents,
   Investigations,
+  Objectives,
   Orgs,
 } from "../../api/src/db.js";
 import { investigate } from "../../api/src/agent.js";
@@ -26,6 +27,7 @@ import {
   redisPing,
 } from "../../api/src/runtime.js";
 import { enqueueReport, generateReport } from "../../api/src/reports.js";
+import { checkReliability } from "../../api/src/reliability.js";
 import { storeTelemetry } from "../../api/src/telemetry.js";
 
 await connectDb();
@@ -42,12 +44,28 @@ const worker = new Worker(
       })
         .select("_id")
         .lean();
+      const alertWorkspaces = new Set(
+        await Objectives.distinct("orgId", {
+          orgId: { $in: orgs.map((org) => org._id) },
+          alertsEnabled: true,
+        }),
+      );
       for (const org of orgs) {
+        const tick = job.id?.split(":").at(-1);
         await queue.add(
           "detect",
           { orgId: org._id },
-          { jobId: "scheduled-" + org._id + "-" + job.id?.split(":").at(-1) },
+          { jobId: "scheduled-" + org._id + "-" + tick },
         );
+        if (alertWorkspaces.has(org._id))
+          await queue.add(
+            "reliability",
+            { orgId: org._id },
+            {
+              jobId: "reliability-" + org._id + "-" + tick,
+              priority: 10,
+            },
+          );
         const pending = await Incidents.find({ orgId: org._id, reportState: "pending" })
           .limit(25)
           .select("_id")
@@ -78,6 +96,9 @@ const worker = new Worker(
         await indexDocument(orgId, documentId, version);
         break;
       }
+      case "reliability":
+        await checkReliability(orgId);
+        break;
       case "investigate": {
         const { investigationId } = scope.extend({ investigationId: id }).parse(job.data);
         await investigate(orgId, investigationId);

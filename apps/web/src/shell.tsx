@@ -60,6 +60,9 @@ const Dashboard = lazy(() =>
 const Analytics = lazy(() =>
   import("./analytics.js").then(({ Analytics }) => ({ default: Analytics })),
 );
+const Reliability = lazy(() =>
+  import("./reliability.js").then(({ Reliability }) => ({ default: Reliability })),
+);
 
 const envOptions = [
   { value: "", label: "All envs" },
@@ -565,6 +568,7 @@ function WorkspaceChrome({
               <Route path="/applications" element={<Applications />} />
               <Route path="/services" element={<ServicesPage />} />
               <Route path="/observability" element={<Dashboard detail />} />
+              <Route path="/reliability" element={<Reliability />} />
               <Route path="/logs" element={<Logs />} />
               <Route path="/incidents" element={<IncidentsPage />} />
               <Route path="/incidents/:incidentId" element={<IncidentDetail />} />

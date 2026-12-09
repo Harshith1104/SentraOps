@@ -9,6 +9,7 @@ import type {
   InvestigationReport,
   ToolActivity,
 } from "../../../packages/shared/contracts.js";
+import type { ObjectiveSettings } from "../../../packages/shared/reliability.js";
 
 type RecordBase = { _id: string; createdAt: Date; updatedAt: Date };
 type Tenant = RecordBase & { orgId: string };
@@ -202,6 +203,74 @@ export const Rules = model<Tenant & Rule>(
     enabled: Boolean,
   },
   [[{ orgId: 1, kind: 1 }, { unique: true }]],
+);
+export type ObjectiveRecord = Tenant &
+  ObjectiveSettings & {
+    appId: string;
+    serviceId: string;
+    serviceName: string;
+    environment: string;
+    revision: number;
+    effectiveAt: Date;
+  };
+export const Objectives = model<ObjectiveRecord>(
+  "ReliabilityObjective",
+  {
+    ...org,
+    appId: required,
+    serviceId: required,
+    serviceName: required,
+    environment: required,
+    name: required,
+    indicator: required,
+    latencyMs: Number,
+    targetPercent: Number,
+    windowHours: Number,
+    minSamples: Number,
+    alertsEnabled: Boolean,
+    revision: Number,
+    effectiveAt: Date,
+  },
+  [[{ orgId: 1, serviceId: 1, name: 1 }, { unique: true }], [{ orgId: 1, alertsEnabled: 1 }]],
+);
+export type EpisodeRecord = Tenant & {
+  objectiveId: string;
+  revision: number;
+  active: boolean;
+  openedAt: Date;
+  closedAt?: Date;
+  lastEvaluatedAt: Date;
+  shortMinutes: number;
+  longMinutes: number;
+  shortBurn: number;
+  longBurn: number;
+  incidentId?: string;
+  delivered?: boolean;
+};
+export const ReliabilityEpisodes = model<EpisodeRecord>(
+  "ReliabilityEpisode",
+  {
+    ...org,
+    objectiveId: required,
+    revision: Number,
+    active: Boolean,
+    openedAt: Date,
+    closedAt: Date,
+    lastEvaluatedAt: Date,
+    shortMinutes: Number,
+    longMinutes: Number,
+    shortBurn: Number,
+    longBurn: Number,
+    incidentId: String,
+    delivered: Boolean,
+  },
+  [
+    [
+      { orgId: 1, objectiveId: 1, active: 1 },
+      { unique: true, partialFilterExpression: { active: true } },
+    ],
+    [{ orgId: 1, objectiveId: 1, openedAt: -1 }],
+  ],
 );
 export type IncidentRecord = Tenant & {
   appId: string;

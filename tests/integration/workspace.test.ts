@@ -557,6 +557,134 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
       .set(auth())
       .expect(404);
   });
+  test("measures scoped objectives from eligible, deduplicated requests and persists one burn episode", async () => {
+    const app = await client
+      .post(org("/applications"))
+      .set(auth())
+      .send({
+        name: "Simulated reliability application",
+      })
+      .expect(201);
+    const service = await client
+      .post(org("/services"))
+      .set(auth())
+      .send({
+        appId: app.body.application._id,
+        name: "Reliability fixture API",
+        environment: "development",
+        type: "api",
+      })
+      .expect(201);
+    const foreign = url + "/orgs/" + foreignOrg;
+    const path = "/reliability/objectives";
+    const settings = {
+      name: "Simulated request availability",
+      indicator: "availability",
+      latencyMs: null,
+      targetPercent: 99,
+      windowHours: 1,
+      minSamples: 5,
+      alertsEnabled: true,
+    };
+    const base = { ...settings, serviceId: service.body._id };
+    await client.post(org(path)).set(auth(viewer)).send(base).expect(403);
+    await client
+      .post(foreign + path)
+      .set(auth(viewer))
+      .send(base)
+      .expect(404);
+    const objective = (await client.post(org(path)).set(auth()).send(base).expect(201)).body;
+    const detail = path + "/" + objective._id;
+    await client
+      .get(foreign + detail)
+      .set(auth(viewer))
+      .expect(404);
+    const empty = (await client.get(org(detail)).set(auth(viewer)).expect(200)).body;
+    expect(empty.summary).toMatchObject({ total: 0, sliPercent: null });
+    const latency = (
+      await client
+        .post(org(path))
+        .set(auth())
+        .send({
+          ...base,
+          name: "Simulated request latency",
+          indicator: "latency",
+          latencyMs: 150,
+          alertsEnabled: false,
+        })
+        .expect(201)
+    ).body;
+    const timestamp = new Date().toISOString();
+    const events: TelemetryEvent[] = Array.from({ length: 12 }, (_, index) => ({
+      eventId: randomUUID(),
+      serviceId: service.body._id,
+      timestamp,
+      kind: "request",
+      statusCode: index < 4 ? 503 : 200,
+      durationMs: index < 6 ? 151 : 150,
+    }));
+    const lateBeforeRevision = {
+      ...events[0],
+      eventId: randomUUID(),
+      timestamp: new Date(Date.now() - 60000).toISOString(),
+    };
+    await client
+      .post(url + "/ingest/telemetry")
+      .set(auth(app.body.key.value))
+      .send({ events: [...events, lateBeforeRevision] })
+      .expect(202);
+    await client
+      .post(url + "/ingest/telemetry")
+      .set(auth(app.body.key.value))
+      .send({ events: [events[0]] })
+      .expect(202);
+    const read = async () => (await client.get(org(detail)).set(auth()).expect(200)).body;
+    await expect.poll(async () => (await read()).summary.total, { timeout: 8000 }).toBe(12);
+    const availability = await read();
+    expect(availability.summary).toMatchObject({ bad: 4, allowedBad: 0.12, remainingBad: 0 });
+    expect(availability.signals.map((signal: { state: string }) => signal.state)).toEqual([
+      "breached",
+      "outside_window",
+    ]);
+    const latencyResult = (
+      await client
+        .get(org(path + "/" + latency._id))
+        .set(auth())
+        .expect(200)
+    ).body;
+    expect(latencyResult.summary).toMatchObject({ bad: 6, total: 12, sliPercent: 50 });
+    await expect
+      .poll(async () => (await read()).episodes[0]?.delivered, { timeout: 38000, interval: 500 })
+      .toBe(true);
+    const [opened] = (await read()).episodes;
+    await expect
+      .poll(async () => (await read()).episodes[0]?.lastEvaluatedAt, {
+        timeout: 38000,
+        interval: 800,
+      })
+      .not.toBe(opened.lastEvaluatedAt);
+    expect((await read()).episodes).toHaveLength(1);
+    const alerts = (await client.get(org("/notifications")).set(auth()).expect(200)).body;
+    expect(alerts.filter((item: { title: string }) => item.title.includes(base.name))).toHaveLength(
+      1,
+    );
+    await client
+      .put(org(detail))
+      .set(auth())
+      .send({ ...settings, revision: 1, targetPercent: 99.9 })
+      .expect(200);
+    await client
+      .put(org(detail))
+      .set(auth())
+      .send({ ...settings, revision: 1 })
+      .expect(409);
+    expect(await read()).toMatchObject({
+      objective: { revision: 2, targetPercent: 99.9 },
+      summary: { total: 0, sliPercent: null },
+      episodes: [{ _id: opened._id, active: false }],
+    });
+  }, 90000);
+
   test("revokes ingestion keys and active sessions", async () => {
     const keys = (
       await client

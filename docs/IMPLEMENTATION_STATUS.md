@@ -3,9 +3,16 @@
 ## Engineering expansion recovery · 9 December 2026
 
 - Reverified the previous AI milestone with 16 unit, 8 integration, 6 Chromium and 25 Python checks plus deterministic 5/5. Committed and pushed it as `62cd17e` on `main`. Local verification uses the isolated `sentra_expansion_verify` database and queue prefix `sentra-expansion-verify`.
-- Two matched idle runs measured 31.22 and 28.14 ms dashboard p95 at 800 observations, and 57.58 and 54.70 ms at 10,000. All submitted observations were stored with zero errors.
+- Valid idle baseline runs measured 31.22 and 28.14 ms dashboard p95 at 800 observations and 57.58 ms at 10,000. The fourth run stored its telemetry but hit 62 dashboard HTTP 429s after the earlier runs shared one IP quota. Its latency is excluded.
 - Local Compose parses the default and optional profiles. The Windows engine pipe and WSL Docker socket are absent. CI on `62cd17e` built the images, but the native test job stopped because the runner kernel is incompatible with MongoDB 8.0.23. The follow-up uses a pinned compatible CI database and tests the proxy, demo workflow and storage across a restart.
 - Next milestone is Sentra Reliability, followed by Trace, Impact, Change, Resolve and Replay. Keep AI inference isolated and run the focused unit, integration and browser tests after each slice. Reproduce the built baseline using `npm.cmd run build` and `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Sample`.
+
+## Reliability and container milestone · 9 December 2026
+
+- The GitHub container job for `2bf7892` completed the simulated browser workflow and verified persisted telemetry, investigation and resolution after restarting the stack. CI used MongoDB 7.0.48 in isolated volumes. The loopback Windows deployment continues to use MongoDB 8.
+- CI also detected two new MongoDB driver advisories. Pinned Mongoose 9.13.3 and verified driver 7.9.1, with zero findings in the subsequent npm audit. The 19 unit and 9 live integration checks passed on the upgrade.
+- Added availability and latency objectives in `reliability.ts`, `db.ts`, `packages/shared/reliability.ts` and the lazy Reliability route. The live integration fixture verified 12 eligible unique observations, excluded a pre-revision event, and kept one burn episode and notification across two worker ticks. Compiled builds, typecheck, lint and targeted Chrome workflows for the original incident and objective form passed. [Reliability](RELIABILITY.md)
+- Next task is the Trace explorer. Verify request spans, parent relationships and links with the independently instrumented sample and `npm.cmd run test:integration`.
 
 ## Release verification checkpoint · 8 December 2026
 
