@@ -138,6 +138,7 @@ for (const [method, path, summary] of [
   ],
   ["patch", "/investigations/{investigationId}", "Cancel or review an investigation"],
   ["get", "/incidents/{incidentId}/remediations", "Read scoped remediation history"],
+  ["get", "/incidents/{incidentId}/replay", "Read recorded incident events for replay"],
   ["post", "/incidents/{incidentId}/remediations", "Propose a fixed simulated recovery action"],
   ["patch", "/remediations/{remediationId}", "Validate, approve, reject or cancel a recovery"],
   ["get", "/rules", "Read monitoring rules"],

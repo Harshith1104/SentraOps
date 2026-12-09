@@ -1,0 +1,46 @@
+.replay-cursor,
+.replay-event {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.replay-cursor input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.replay-event {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.replay-event small,
+.replay-state dt {
+  color: var(--muted);
+}
+.replay-event h3,
+.replay-event p {
+  margin: 0.2rem 0;
+}
+.replay-state {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 0;
+}
+.replay-state div {
+  border: 1px solid var(--border);
+  border-radius: 0.4rem;
+  padding: 0.6rem;
+}
+.replay-state dd {
+  margin: 0.25rem 0 0;
+  font-weight: 600;
+}
+@media (max-width: 560px) {
+  .replay-state {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

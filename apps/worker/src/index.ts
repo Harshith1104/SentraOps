@@ -182,7 +182,7 @@ function recordFailure(job: Job | undefined, error: Error) {
     if (job.name === "investigate") {
       await Investigations.updateOne(
         { orgId, _id: job.data.investigationId, state: { $in: ["queued", "running"] } },
-        { $set: { state: "failed" } },
+        { $set: { state: "failed", finishedAt: new Date() } },
       );
       await broadcast(orgId, "incidents");
     }

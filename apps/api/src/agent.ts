@@ -107,7 +107,7 @@ export function verifyReport(report: z.infer<typeof reportSchema>, evidence: Evi
 export async function investigate(orgId: string, investigationId: string) {
   const record = await Investigations.findOneAndUpdate(
     { orgId, _id: investigationId, state: { $in: ["queued", "running"] } },
-    { $set: { state: "running", mode: env.AI_PROVIDER } },
+    { $set: { state: "running", mode: env.AI_PROVIDER }, $min: { startedAt: new Date() } },
     { new: true },
   ).lean();
   if (!record) {
@@ -422,6 +422,7 @@ export async function investigate(orgId: string, investigationId: string) {
     {
       $set: {
         state: "completed",
+        finishedAt: new Date(),
         mode: output.mode,
         configuration,
         model: output.model ?? undefined,

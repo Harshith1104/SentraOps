@@ -196,7 +196,15 @@ incidentRouter.patch("/incidents/:incidentId", requireRole("engineer"), async (r
     .filter(Boolean)
     .join(" · ");
   await Promise.all([
-    Timeline.create({ orgId, incidentId, action, detail, actorId: req.identity.userId }),
+    Timeline.create({
+      orgId,
+      incidentId,
+      action,
+      detail,
+      actorId: req.identity.userId,
+      status: update.status,
+      createdAt: now,
+    }),
     audit(orgId, action, detail, req.identity.userId, incidentId),
   ]);
   if (input.assigneeId && current.assigneeId !== input.assigneeId)
@@ -280,7 +288,7 @@ incidentRouter.post(
     } catch (error) {
       await Investigations.updateOne(
         { orgId, _id: record._id, state: "queued" },
-        { $set: { state: "failed" } },
+        { $set: { state: "failed", finishedAt: new Date() } },
       );
       throw error;
     }
@@ -306,7 +314,7 @@ incidentRouter.patch(
     };
     const data =
       action === "cancel"
-        ? { state: "cancelled" }
+        ? { state: "cancelled", finishedAt: new Date() }
         : { approval: action === "approve" ? "approved" : "rejected" };
     const record = await findOr404(
       Investigations.findOneAndUpdate(filter, { $set: data }, { new: true }).lean(),

@@ -147,7 +147,10 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
       .getByRole("link", { name: "Deployment simulated-inventory-release" }),
   ).toBeVisible();
   await primaryNav.getByRole("link", { name: "Incidents", exact: true }).click();
-  await page.getByRole("link", { name: "Database connectivity failure inventory-db" }).click();
+  await page
+    .getByRole("region", { name: "Incident records" })
+    .getByRole("link", { name: "Database connectivity failure inventory-db" })
+    .click();
   await page.getByRole("link", { name: "Potential blast radius" }).click();
   const impacted = page.getByRole("region", { name: "Potentially affected dependents" });
   await expect(impacted).toContainText("api-gateway");
@@ -206,10 +209,44 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
     .fill("Reviewed pool headroom and restored healthy demo traffic.");
   await page.getByRole("button", { name: "Confirm resolution" }).click();
   await expect(page.getByText("Incident resolved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Incident replay" })).toBeVisible();
+  const reconstructed = page.locator('dl[aria-label="Reconstructed incident state"]');
+  await expect(reconstructed).toContainText("Resolved");
+  const cursor = page.getByRole("slider", { name: "Replay position" });
+  await cursor.press("Home");
+  await expect(reconstructed).not.toContainText("Resolved");
+  await cursor.press("End");
+  await expect(reconstructed).toContainText("Resolved");
+  await page.getByRole("button", { name: "Inspect event" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).not.toBeVisible();
+  await expect(
+    page.getByLabel("Recorded event").locator("option", { hasText: "Recovery succeeded" }),
+  ).toHaveCount(1);
+  await expect(
+    page.getByLabel("Recorded event").locator("option", { hasText: "Investigation completed" }),
+  ).toHaveCount(1);
+  await screenshot(page, "replay-1440");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Switch to light mode" }).click();
+  await expect(reconstructed).toContainText("Resolved");
+  await cursor.scrollIntoViewIfNeeded();
+  await expect(cursor).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await screenshot(page, "replay-light-390");
+  await page.getByRole("button", { name: "Switch to dark mode" }).click();
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByRole("link", { name: "Analytics", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Resolution history" })).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Database connectivity failure inventory-db" }),
+    page
+      .locator("section")
+      .filter({ has: page.getByRole("heading", { name: "Resolution history" }) })
+      .getByRole("link", { name: "Database connectivity failure inventory-db" }),
   ).toBeVisible();
   await expect(
     page.locator(".stat-card").filter({ hasText: "Mean time to resolve" }),

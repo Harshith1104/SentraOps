@@ -989,6 +989,50 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
       "succeeded",
     ]);
     await create(randomUUID()).expect(409);
+    await client
+      .patch(root + "/investigations/" + run._id)
+      .set(auth(demo))
+      .send({ action: "approve" })
+      .expect(200);
+    await client
+      .patch(incidentPath)
+      .set(auth(demo))
+      .send({
+        status: "resolved",
+        resolution: "Confirmed healthy requests in the isolated workspace.",
+      })
+      .expect(200);
+    const replayPath = incidentPath + "/replay";
+    const replay = (await client.get(replayPath).set(auth(demo)).expect(200)).body;
+    expect(replay.events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ status: "open" }),
+        expect.objectContaining({ remediation: "succeeded" }),
+        expect.objectContaining({ kind: "telemetry" }),
+        expect.objectContaining({ kind: "investigation", title: "Investigation completed" }),
+        expect.objectContaining({ kind: "review", title: "Investigation approve" }),
+        expect.objectContaining({ status: "resolved" }),
+      ]),
+    );
+    const times = replay.events.map((item: { at: string }) => item.at);
+    expect(times).toEqual([...times].sort());
+    const engineerReplay = (await client.get(replayPath).set(auth(viewer)).expect(200)).body;
+    expect(engineerReplay.events.some((item: { kind: string }) => item.kind === "review")).toBe(
+      false,
+    );
+    await client
+      .get(org("/incidents/" + incident._id + "/replay"))
+      .set(auth())
+      .expect(404);
+    const plans = (
+      await client
+        .get(incidentPath + "/remediations")
+        .set(auth(demo))
+        .expect(200)
+    ).body;
+    expect(plans.find((item: { _id: string }) => item._id === proposal._id).history).toEqual(
+      verified.history,
+    );
   }, 30000);
 
   test("revokes ingestion keys and active sessions", async () => {

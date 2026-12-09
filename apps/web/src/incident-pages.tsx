@@ -10,6 +10,7 @@ import {
   ListTree,
   LoaderCircle,
   Network,
+  Play,
   Printer,
   Radio,
   Siren,
@@ -173,6 +174,9 @@ export function IncidentsPage() {
 const RemediationPanel = lazy(() =>
   import("./remediation-panel.js").then(({ RemediationPanel }) => ({ default: RemediationPanel })),
 );
+const IncidentReplay = lazy(() =>
+  import("./incident-replay.js").then(({ IncidentReplay }) => ({ default: IncidentReplay })),
+);
 export function IncidentDetail() {
   const { incidentId = "" } = useParams();
   return <IncidentDetailView key={incidentId} incidentId={incidentId} />;
@@ -186,7 +190,7 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
-  const [tab, setTab] = useState<"activity" | "investigation">("activity");
+  const [tab, setTab] = useState<"activity" | "investigation" | "replay">("activity");
   const [configuration, setConfiguration] = useState("agentic");
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const toast = useToast();
@@ -441,8 +445,15 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
             <button aria-pressed={tab === "investigation"} onClick={() => setTab("investigation")}>
               <Sparkles size={16} /> Investigation
             </button>
+            <button aria-pressed={tab === "replay"} onClick={() => setTab("replay")}>
+              <Play size={16} /> Replay
+            </button>
           </div>
-          {tab === "activity" ? (
+          {tab === "replay" ? (
+            <Suspense fallback={<Skeleton />}>
+              <IncidentReplay key={incidentId} incidentId={incidentId} />
+            </Suspense>
+          ) : tab === "activity" ? (
             <Panel
               title="Incident timeline"
               subtitle="Lifecycle changes, notes, and investigations"

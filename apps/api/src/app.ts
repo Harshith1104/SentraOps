@@ -23,6 +23,7 @@ import { tracesRouter } from "./trace-explorer.js";
 import { impactRouter } from "./impact.js";
 import { deploymentImpactRouter } from "./deployment-impact.js";
 import { remediationsRouter } from "./remediations.js";
+import { replayRouter } from "./replay.js";
 import { demoPublic, demoRouter } from "./demo.js";
 import { Notifications } from "./db.js";
 import { orgRouter, settingsRouter } from "./organizations.js";
@@ -148,6 +149,7 @@ export function createApp() {
     impactRouter,
     deploymentImpactRouter,
     remediationsRouter,
+    replayRouter,
   );
   workspace.get("/capabilities", (_req, res) =>
     res.json({

@@ -402,11 +402,24 @@ export const Remediations = model<RemediationRecord>(
   ],
 );
 export const Timeline = model<
-  Tenant & { incidentId: string; action: string; detail: string; actorId?: string }
+  Tenant & {
+    incidentId: string;
+    action: string;
+    detail: string;
+    actorId?: string;
+    status?: IncidentStatus;
+  }
 >(
   "IncidentTimeline",
-  { ...org, incidentId: required, action: required, detail: String, actorId: String },
-  [[{ orgId: 1, incidentId: 1, createdAt: 1 }]],
+  {
+    ...org,
+    incidentId: required,
+    action: required,
+    detail: String,
+    actorId: String,
+    status: String,
+  },
+  [[{ orgId: 1, incidentId: 1, createdAt: 1, _id: 1 }]],
 );
 export const Investigations = model<
   Tenant & {
@@ -420,6 +433,8 @@ export const Investigations = model<
       suppliedEvidence: number;
     };
     state: string;
+    startedAt?: Date;
+    finishedAt?: Date;
     mode?: string;
     evidence?: Evidence[];
     tools?: ToolActivity[];
@@ -439,6 +454,8 @@ export const Investigations = model<
     model: String,
     verification: mixed,
     state: required,
+    startedAt: Date,
+    finishedAt: Date,
     mode: String,
     evidence: [mixed],
     tools: [mixed],
@@ -585,6 +602,7 @@ export const Audit = model<
   Tenant & { actorId?: string; action: string; detail: string; targetId?: string }
 >("Audit", { ...org, actorId: String, action: required, detail: String, targetId: String }, [
   recent,
+  [{ orgId: 1, targetId: 1, createdAt: 1, _id: 1 }],
 ]);
 export const Messages = model<
   Tenant & {
