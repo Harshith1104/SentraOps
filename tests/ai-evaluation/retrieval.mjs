@@ -23,61 +23,104 @@ const session = await call("/auth/register", "POST", {
 const token = session.accessToken;
 const org = await call("/orgs", "POST", { name: "Simulated retrieval evaluation" }, token);
 const path = "/orgs/" + org._id + "/knowledge";
+async function add(path, title, text) {
+  return call(path, "POST", { title, kind: "markdown", text, tags: ["simulated"] }, token);
+}
 const cases = [
   {
     title: "DNS resolver recovery",
     text: "Inspect EAI_AGAIN lookup failures and resolver health before retrying carrier requests.",
-    query: "EAI_AGAIN DNS lookup",
+    query: "upstream hostname lookup retries EAI_AGAIN",
   },
   {
     title: "Certificate expiry",
     text: "TLS handshake rejection can follow expired certificate chains. Inspect certificate validity.",
-    query: "TLS certificate expired",
+    query: "peer stopped accepting TLS handshake after expiry",
   },
   {
     title: "Worker memory exhaustion",
     text: "Review cgroup limits and OOMKilled events. Compare RSS with container memory headroom.",
-    query: "OOMKilled memory cgroup",
+    query: "container abruptly terminated cgroup OOMKilled",
   },
   {
     title: "Database deadlock",
     text: "Inspect aborted transactions and database lock wait graphs for invoice update deadlocks.",
-    query: "invoice deadlock transactions",
+    query: "invoice writes abort with database lock wait graph",
   },
 ];
 for (const item of cases) {
-  const record = await call(
-    path,
-    "POST",
-    { title: item.title, kind: "markdown", text: item.text, tags: ["simulated"] },
-    token,
-  );
+  const record = await add(path, item.title, item.text);
   item.id = record._id;
 }
-const results = [];
-for (const item of cases) {
-  let found;
-  for (let attempt = 0; attempt < 30; attempt++) {
-    const response = await call(
-      path + "?q=" + encodeURIComponent(item.query),
-      "GET",
-      undefined,
-      token,
-    );
-    if (response.items?.length) {
-      found = response;
-      break;
-    }
+const obsolete = await add(
+  path,
+  "EAI_AGAIN hostname lookup after retries",
+  "Obsolete DNS guidance for repeated EAI_AGAIN hostname lookup failures.",
+);
+await add(
+  path,
+  "Gateway retries",
+  "Configure repeated upstream retries after a TCP connect failure.",
+);
+await add(path, "TLS cipher negotiation", "A TLS handshake can fail because of a cipher mismatch.");
+await add(
+  path,
+  "Worker eviction",
+  "A container can be terminated during maintenance without OOMKilled.",
+);
+await add(path, "Invoice lock wait", "Inspect slow invoice reads before a lock wait timeout.");
+const other = await call(
+  "/orgs",
+  "POST",
+  { name: "Simulated separate retrieval workspace" },
+  token,
+);
+const foreign = await add(
+  "/orgs/" + other._id + "/knowledge",
+  "Upstream hostname lookup retries EAI_AGAIN",
+  "A separate workspace runbook uses the same failure signature.",
+);
+await call(
+  path + "/" + obsolete._id,
+  "PUT",
+  {
+    title: "Backup archive rotation",
+    kind: "markdown",
+    text: "Rotate archives after retention review.",
+    tags: ["simulated"],
+  },
+  token,
+);
+async function waitForReady(path, id, version) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const { document } = await call(path + "?record=" + id, "GET", undefined, token);
+    if (document?.state === "ready" && document.version === version) return;
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  const rank = found?.items.findIndex((entry) => entry.documentId === item.id) ?? -1;
-  results.push({ query: item.query, mode: found?.mode, rank: rank < 0 ? null : rank + 1 });
+  throw new Error("Knowledge index did not process fixture " + id);
+}
+await Promise.all([
+  ...cases.map((item) => waitForReady(path, item.id, 1)),
+  waitForReady(path, obsolete._id, 2),
+  waitForReady("/orgs/" + other._id + "/knowledge", foreign._id, 1),
+]);
+const results = [];
+for (const item of cases) {
+  const found = await call(path + "?q=" + encodeURIComponent(item.query), "GET", undefined, token);
+  const rank = found.items.findIndex((entry) => entry.documentId === item.id);
+  const invalid = found.items.some(
+    (entry) =>
+      entry.documentId === foreign._id ||
+      (entry.documentId === obsolete._id && entry.version === 1),
+  );
+  results.push({ query: item.query, mode: found.mode, rank: rank < 0 ? null : rank + 1, invalid });
 }
 const output = {
-  dataset: "Four isolated synthetic documents with exact technical terms",
+  dataset: "Four simulated queries among similar, superseded and foreign documents",
   recallAt4: results.filter((item) => item.rank && item.rank <= 4).length / cases.length,
   mrr: results.reduce((sum, item) => sum + (item.rank ? 1 / item.rank : 0), 0) / cases.length,
   results,
 };
-await writeFile(".runtime/ai-retrieval.json", JSON.stringify(output, null, 2));
+await writeFile(".runtime/release-retrieval.json", JSON.stringify(output, null, 2));
 console.log(JSON.stringify(output, null, 2));
+if (results.some((result) => result.invalid)) process.exitCode = 1;

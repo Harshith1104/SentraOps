@@ -1,5 +1,7 @@
 # AI implementation checkpoint
 
+This is the historical 4 December checkpoint. The release verifier, final results and revised standing of the original eight cases are recorded in [AI optimization](AI_OPTIMIZATION_REPORT.md) and [AI evaluation results](AI_EVALUATION_RESULTS.md).
+
 The 4 December 2026 work extends Sentra Command's existing investigation workstation. Provider mode and investigation configuration are recorded separately. The default local provider is deterministic.
 
 ## Configuration comparison

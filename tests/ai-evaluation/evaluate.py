@@ -1,4 +1,5 @@
-import argparse
+﻿import argparse
+import hashlib
 import json
 import math
 import os
@@ -10,82 +11,182 @@ root = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(root / "apps" / "ai-service"))
 
 import httpx
-from main import Evidence, Investigation, Report, deterministic, validate_report
-from openai_compat import provider_timeout
+from main import Evidence, Investigation, Report, deterministic, evaluation_profile, validate_report
 
 
-def evaluate(mode, url, configuration="agentic", dataset=None, output=None):
-    fixtures = json.loads((Path(dataset) if dataset else Path(__file__).parent / "scenarios.json").read_text(encoding="utf-8"))
-    live_timeout = provider_timeout("ollama") + 15 if mode == "live" else None
-    measurements = []
-    for fixture in fixtures:
-        request = Investigation(
-            title=fixture["title"], service=fixture["service"], kind=fixture["kind"],
-            evidence=[Evidence(href="/logs", **item) for item in fixture["evidence"]], configuration=configuration,
-        )
-        started = time.perf_counter()
+def digest(value):
+    return hashlib.sha256(value).hexdigest()
+
+
+def write_json(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(value, indent=2) + "\n", encoding="utf-8")
+    temporary.replace(path)
+
+
+def rescore(row, fixture, configuration):
+    row = {**row, "expectsMechanism": fixture["expected"] is not None}
+    if "report" not in row:
+        return row
+    report = row["report"]
+    expected = fixture["expected"]
+    matched = [
+        hypothesis for hypothesis in report["hypotheses"]
+        if expected and expected.casefold() in
+        (hypothesis["title"] + " " + hypothesis["explanation"]).casefold()
+    ]
+    row["answered"] = report["status"] == "investigated"
+    row["abstained"] = report["status"] == "insufficient_evidence"
+    row["mechanismMatch"] = row["answered"] and bool(matched)
+    row["expectedEvidence"] = not fixture["supports"] or any(
+        set(fixture["supports"]).issubset(hypothesis["supporting"]) for hypothesis in matched
+    )
+    row["expectedRunbookIncluded"] = (
+        configuration == "standalone" or not fixture["runbook"] or fixture["runbook"] in report["runbooks"]
+    )
+    row["passed"] = row["validCitations"] and row["expectedRunbookIncluded"] and (
+        row["mechanismMatch"] and row["expectedEvidence"] if expected else row["abstained"]
+    )
+    return row
+
+
+def summarize(rows):
+    answered = [row for row in rows if row.get("answered")]
+    positive = [row for row in rows if row["expectsMechanism"]]
+    latencies = sorted(row["elapsedMs"] for row in rows)
+    return {
+        "attempted": len(rows),
+        "passed": sum(bool(row.get("passed")) for row in rows),
+        "answered": len(answered),
+        "correctAnswered": sum(bool(row.get("passed")) for row in answered),
+        "positiveCases": len(positive),
+        "correctMechanisms": sum(bool(row.get("passed")) for row in positive),
+        "abstentionCases": len(rows) - len(positive),
+        "appropriateAbstentions": sum(bool(row.get("abstained")) and not row["expectsMechanism"] for row in rows),
+        "incorrectAbstentions": sum(bool(row.get("abstained")) for row in positive),
+        "validCitations": sum(bool(row.get("validCitations")) for row in rows),
+        "validStructured": sum("report" in row for row in rows),
+        "failed": sum("error" in row for row in rows),
+        "timeouts": sum(row.get("error") in ("TimeoutException", "ReadTimeout") or
+                        row.get("failureCode") == "provider_timeout" for row in rows),
+        "fallbacks": 0,
+        "p95Ms": latencies[math.ceil(len(latencies) * .95) - 1] if latencies else None,
+        "inputTokens": sum(row["inputTokens"] for row in rows if "inputTokens" in row) if any("inputTokens" in row for row in rows) else None,
+        "outputTokens": sum(row["outputTokens"] for row in rows if "outputTokens" in row) if any("outputTokens" in row for row in rows) else None,
+        "estimatedUsd": sum(row["estimatedUsd"] for row in rows if "estimatedUsd" in row) if any("estimatedUsd" in row for row in rows) else None,
+    }
+
+
+def run_case(fixture, index, profile, configuration, client):
+    evidence = [Evidence(href="/logs", **item) for item in fixture["evidence"]]
+    request = Investigation(
+        title=fixture["title"], service=fixture["service"], kind=fixture["kind"],
+        evidence=evidence, configuration=configuration,
+    )
+    row = {"id": str(index), "case": fixture["title"]}
+    started = time.perf_counter()
+    try:
+        if client is None:
+            filtered = evidence if configuration in ("agentic", "hybrid") else [
+                item for item in evidence if item.type in
+                (("incident", "log", "metric", "runbook") if configuration == "rag" else ("incident", "log", "metric"))
+            ]
+            if configuration == "standalone":
+                filtered = filtered[:10]
+            report = deterministic(request.model_copy(update={"evidence": filtered}))
+        else:
+            response = client.post("/investigate", json=request.model_dump())
+            response.raise_for_status()
+            payload = response.json()
+            if payload["mode"] != profile["provider"] or payload.get("model") != profile["model"]:
+                raise ValueError("Evaluation provider identity changed")
+            if payload.get("configuration") != configuration:
+                raise ValueError("Evaluation configuration changed")
+            report = Report.model_validate(payload["report"])
+            for key in ("inputTokens", "outputTokens"):
+                if key in payload:
+                    row[key] = payload[key]
+            prices = [os.getenv(name) for name in ("AI_INPUT_USD_PER_MILLION", "AI_OUTPUT_USD_PER_MILLION")]
+            if all(price is not None for price in prices) and all(key in row for key in ("inputTokens", "outputTokens")):
+                row["estimatedUsd"] = (row["inputTokens"] * float(prices[0]) + row["outputTokens"] * float(prices[1])) / 1e6
+        row.update(report=validate_report(report, evidence).model_dump(), validCitations=True)
+    except httpx.HTTPStatusError as error:
+        row.update(error=type(error).__name__, statusCode=error.response.status_code)
         try:
-            if mode == "deterministic":
-                report = deterministic(request)
-                usage = {}
-            else:
-                response = httpx.post(
-                    url.rstrip("/") + "/investigate",
-                    json=request.model_dump(),
-                    headers={"x-internal-secret": os.environ["AI_SHARED_SECRET"]},
-                    timeout=live_timeout,
-                )
-                response.raise_for_status()
-                payload = response.json()
-                if payload["mode"] == "deterministic":
-                    raise ValueError("Live evaluation requires a configured model provider")
-                report = Report.model_validate(payload["report"])
-                usage = {key: payload[key] for key in ("inputTokens", "outputTokens") if key in payload}
-            report = validate_report(report, request.evidence)
-            ground_truth = fixture["expected"]
-            matches = [item for item in report.hypotheses if ground_truth and ground_truth in (item.title + " " + item.explanation).casefold()]
-            correct = bool(matches) if ground_truth else report.status == "insufficient_evidence"
-            sources_ok = not fixture["supports"] or any(set(fixture["supports"]).issubset(item.supporting) for item in matches)
-            runbook_ok = configuration == "standalone" or not fixture["runbook"] or fixture["runbook"] in report.runbooks
-            costs = {
-                key: float(os.environ[price]) * usage[key] / 1_000_000
-                for key, price in (("inputTokens", "AI_INPUT_USD_PER_MILLION"), ("outputTokens", "AI_OUTPUT_USD_PER_MILLION"))
-                if key in usage and price in os.environ
-            }
-            measurements.append({
-                "case": fixture["title"], "hypothesisMatch": correct, "expectedEvidence": sources_ok,
-                "expectedRunbookIncluded": runbook_ok, "validCitations": True, "report": report.model_dump(), **usage,
-                **({"estimatedUsd": sum(costs.values())} if len(costs) == 2 else {}),
-            })
-        except httpx.HTTPStatusError as error:
-            measurements.append({
-                "case": fixture["title"], "error": type(error).__name__, "statusCode": error.response.status_code, "detail": error.response.text[:500],
-            })
-        except (httpx.HTTPError, ValueError, KeyError) as error:
-            measurements.append({"case": fixture["title"], "error": type(error).__name__, "detail": str(error)[:500]})
-        measurements[-1]["elapsedMs"] = round((time.perf_counter() - started) * 1000, 3)
-        if output:
-            Path(output + ".progress.json").write_text(
-                json.dumps({"mode": mode, "configuration": configuration, "dataset": str(dataset or "scenarios.json"),
-                            "completed": len(measurements), "total": len(fixtures), "cases": measurements}, indent=2),
-                encoding="utf-8",
-            )
-    success = sum(all(item.get(key) for key in ("hypothesisMatch", "expectedEvidence", "expectedRunbookIncluded", "validCitations")) for item in measurements)
-    ordered = sorted(item["elapsedMs"] for item in measurements)
-    result = {"mode": mode, "configuration": configuration, "dataset": str(dataset or "scenarios.json"), "passed": success, "total": len(measurements), "p95Ms": ordered[math.ceil(len(ordered) * .95)-1], "cases": measurements}
-    encoded = json.dumps(result, indent=2)
-    if output:
-        Path(output).write_text(encoded, encoding="utf-8")
-    print(encoded)
-    return 0 if success == len(measurements) else 1
+            detail = error.response.json().get("detail")
+            if isinstance(detail, dict):
+                row["failureCode"] = detail.get("code")
+                row["invalidFields"] = detail.get("fields", [])
+        except (ValueError, AttributeError):
+            pass
+    except (httpx.HTTPError, ValueError, KeyError) as error:
+        row["error"] = type(error).__name__
+    row["elapsedMs"] = round((time.perf_counter() - started) * 1000, 3)
+    return rescore(row, fixture, configuration)
+
+
+def evaluate(args, client=None):
+    dataset = args.dataset or Path(__file__).with_name("scenarios.json")
+    raw = dataset.read_bytes()
+    fixtures = json.loads(raw)
+    indices = args.case if args.case else list(range(1, len(fixtures) + 1))
+    if not indices or len(set(indices)) != len(indices) or any(index < 1 or index > len(fixtures) for index in indices):
+        raise ValueError("Select unique cases within the dataset")
+    if client is not None:
+        response = client.get("/evaluation-profile")
+        response.raise_for_status()
+        profile = response.json()
+        if profile["provider"] == "deterministic" or not profile["model"]:
+            raise ValueError("Live evaluation requires a configured live provider")
+        client.timeout = httpx.Timeout(profile["timeoutSeconds"] + 15)
+    else:
+        profile = {**evaluation_profile(), "provider": "deterministic", "model": None}
+
+    identity = {
+        **profile, "mode": args.mode, "configuration": args.configuration,
+        "dataset": dataset.name, "datasetSha256": digest(raw), "caseIndices": indices,
+        "evaluatorSha256": digest(Path(__file__).read_bytes()),
+    }
+    progress = Path(str(args.output) + ".progress.json") if args.output else None
+    result = {"identity": identity, "status": "incomplete", "cases": []}
+    if progress and progress.exists():
+        prior = json.loads(progress.read_text(encoding="utf-8"))
+        if prior.get("identity") != identity:
+            raise ValueError("Checkpoint fingerprint differs. Use a new output path.")
+        result = prior
+    if result["status"] == "complete" and any(str(index) not in {row["id"] for row in result["cases"]} for index in indices):
+        raise ValueError("Completed checkpoint is missing cases")
+    when = {row["id"]: row for row in result["cases"]}
+    for index in indices:
+        if str(index) in when and not (args.retry_failed and "error" in when[str(index)]):
+            continue
+        row = run_case(fixtures[index - 1], index, profile, args.configuration, client)
+        when[str(index)] = row
+        result.update(status="incomplete", cases=[when[str(key)] for key in indices if str(key) in when])
+        if progress:
+            write_json(progress, result)
+        print(f"{args.configuration} {len(result['cases'])}/{len(indices)} {row['case']}", file=sys.stderr, flush=True)
+    result.update(status="complete", metrics=summarize(result["cases"]))
+    if progress:
+        write_json(progress, result)
+        write_json(args.output, result)
+    print(json.dumps(result, indent=2))
+    return 0 if result["metrics"]["passed"] == len(indices) else 1
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=("deterministic", "live"), default="deterministic")
-    parser.add_argument("--url", default="http://127.0.0.1:8000")
     parser.add_argument("--configuration", choices=("standalone", "rag", "agentic", "hybrid"), default="agentic")
-    parser.add_argument("--dataset")
-    parser.add_argument("--output")
+    parser.add_argument("--url", default="http://127.0.0.1:8000")
+    parser.add_argument("--dataset", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--case", type=int, action="append", help="Select a one-based fixture index. Repeat to select more.")
+    parser.add_argument("--retry-failed", action="store_true", help="Replace failed attempt records in the matching checkpoint.")
     arguments = parser.parse_args()
-    sys.exit(evaluate(arguments.mode, arguments.url, arguments.configuration, arguments.dataset, arguments.output))
+    if arguments.mode == "live":
+        with httpx.Client(base_url=arguments.url, headers={"x-internal-secret": os.environ["AI_SHARED_SECRET"]},
+                          timeout=15, follow_redirects=False) as session:
+            sys.exit(evaluate(arguments, session))
+    sys.exit(evaluate(arguments))

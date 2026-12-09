@@ -1,6 +1,6 @@
 # AI engineering
 
-The 4 December extension adds four investigation configurations, bounded model tool planning, a separate inference queue, hybrid excerpt verification, retrieval reranking and a workspace evaluation table. [Implementation and measured limits](AI_IMPLEMENTATION.md)
+Sentra Command supports standalone, RAG, agentic and evidence-verified hybrid investigations. An asynchronous AI queue handles inference separately from telemetry and incident detection. The evaluation workspace shows tenant activity and the sanitized synthetic benchmark artifact. [Queue and retrieval implementation](AI_OPTIMIZATION_REPORT.md) · [Evaluation results](AI_EVALUATION_RESULTS.md)
 
 FastAPI provides a model contract around Pydantic-validated inputs and outputs. A report includes the incident summary, affected components, hypotheses, supporting and contradictory records, missing information, recommended actions, limitations, risks, runbooks, and investigation status. The provider adapter requests one bounded JSON result. FastAPI and Express independently validate source IDs before storing a report.
 
@@ -13,25 +13,25 @@ FastAPI provides a model contract around Pydantic-validated inputs and outputs. 
 | `gemini`            | Set `AI_MODEL` and `AI_API_KEY`. The adapter uses the Gemini OpenAI-compatible endpoint by default.            |
 | `ollama`            | Set `AI_MODEL` to a locally available model, and `AI_BASE_URL` to the Ollama OpenAI-compatible base if needed. |
 
-Use an independent `AI_SHARED_SECRET` for service-to-service authentication. The adapter sends up to 28 evidence items, up to 850 characters per evidence excerpt, and at most four short history turns. Outputs are capped at 950 tokens for Ollama and 1,900 for hosted providers. A connection timeout, total request deadline, disabled redirects and a four-request service concurrency guard bound the call. The backend uses a slightly longer deadline. Content is passed as untrusted evidence and identities remain outside provider inputs. Provider outages produce an explicit failure, and an engineer can retry from the incident.
+Use an independent `AI_SHARED_SECRET` for service-to-service authentication. The adapter sends up to 28 evidence items, up to 850 characters per evidence excerpt, and at most four short history turns. A tool plan or hybrid source selection has a 240-token budget. Other responses have 1,600 tokens in Ollama and 1,900 with hosted providers. A connection timeout, total request deadline, disabled redirects and a four-request service concurrency guard bound each call. The backend uses a slightly longer deadline. Content is passed as untrusted evidence and identities remain outside provider inputs. Provider outages produce an explicit failure, and an engineer can retry from the incident.
 
-Ollama uses a constrained JSON response format whose citation choices are drawn from the actual request. The provider-facing grammar omits length ranges that caused a runner crash on Ollama 0.21.2. Pydantic still validates the complete schema, including the original lengths. Express and FastAPI both validate citations, and FastAPI limits live citations to the evidence IDs that reached the provider contract. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs) · [OpenAI-compatible Ollama endpoint](https://docs.ollama.com/api/openai-compatibility)
+Ollama uses a constrained JSON response format whose citation choices are drawn from the actual request. The provider-facing grammar omits string length ranges that caused a runner crash on Ollama 0.21.2. The compact hybrid contract bounds its short lists and uses request-local opaque references. FastAPI resolves them back to supplied storage IDs and applies the full Pydantic schema. Express independently validates stored references and excerpts. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs) · [OpenAI-compatible Ollama endpoint](https://docs.ollama.com/api/openai-compatibility)
 
 ### Enable live inference on Windows
 
 First start the provider. Set the variables below in the PowerShell session that launches SentraOps, then restart the stack. The API and worker use the same provider mode and deadline as FastAPI.
 
 ```powershell
-# Local Ollama example. Install Ollama and start its local server first.
+# Use an already installed model and a running local Ollama server.
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/stop.ps1
-ollama pull qwen2.5-coder:7b
+ollama list
 $env:AI_PROVIDER = 'ollama'
 $env:AI_BASE_URL = 'http://127.0.0.1:11434/v1'
 $env:AI_MODEL = 'qwen2.5-coder:7b'
 $env:AI_TIMEOUT_SECONDS = '75'
 $env:AI_SHARED_SECRET = node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
-.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live
+.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --case 1 --output .runtime/hybrid-smoke.json
 ```
 
 For OpenAI-compatible hosting, use `AI_PROVIDER=openai-compatible`, `AI_MODEL=<your model>`, and `AI_API_KEY=<your key>`. Leave `AI_BASE_URL` unset for the default `https://api.openai.com/v1`, or supply the provider's compatible base URL ending in its version prefix. For Gemini, use `AI_PROVIDER=gemini` and the same model and key variable names. The default base URL is `https://generativelanguage.googleapis.com/v1beta/openai`. The hosted provider deadline defaults to 22 seconds. `AI_TIMEOUT_SECONDS` accepts 5 through 120. Choose a model that supports the configured JSON response format. Cloud calls can send bounded operational excerpts to the chosen provider. Configure retention, permitted regions and data handling with that provider before enabling it in a deployment.
@@ -47,7 +47,7 @@ python tests/ai-evaluation/evaluate.py --mode deterministic
 python tests/ai-evaluation/evaluate.py --mode live --url http://127.0.0.1:8000
 ```
 
-The live command uses a running configured provider and `AI_SHARED_SECRET`. Set `AI_INPUT_USD_PER_MILLION` and `AI_OUTPUT_USD_PER_MILLION` to estimate billed token cost when the provider returns usage. Five labelled scenarios check expected hypothesis terms, direct supporting IDs, expected runbook references, JSON validity, and correct abstention. Runbook inclusion measures use of supplied reference material. Real lexical retrieval is exercised separately by the worker and browser suites.
+The live command uses a running configured provider and `AI_SHARED_SECRET`. Set `AI_INPUT_USD_PER_MILLION` and `AI_OUTPUT_USD_PER_MILLION` to estimate billed token cost when the provider returns usage. The authenticated `/evaluation-profile` reports mode, model, timeout and pipeline fingerprint for resumable runs. Complete sample definitions, scoring and commands are in the [evaluation results](AI_EVALUATION_RESULTS.md).
 
 ### Observed results on 1 December 2026
 

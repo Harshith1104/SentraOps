@@ -20,6 +20,7 @@ import {
   can,
   transitions,
   type Evidence,
+  type EvaluationBenchmark,
   type Incident,
   type IncidentStatus,
   type Investigation,
@@ -858,7 +859,12 @@ export function InvestigationsPage() {
           )
         }
       />
-      {!selected && <EvaluationDashboard />}
+      {!selected && (
+        <>
+          <EvaluationBenchmarks />
+          <EvaluationDashboard />
+        </>
+      )}
       {data.error && <Problem message={apiError(data.error)} retry={() => void data.refetch()} />}
       {data.isLoading ? (
         <Panel>
@@ -917,6 +923,92 @@ export function InvestigationsPage() {
     </>
   );
 }
+function EvaluationBenchmarks() {
+  const { path } = useWorkspace();
+  const data = useRead<EvaluationBenchmark[]>(path("/evaluation-benchmarks"));
+  return (
+    <Panel
+      title="Synthetic benchmarks"
+      subtitle="Recorded fixtures. A pass requires a supported diagnosis or an expected abstention."
+      className="section-gap"
+    >
+      {data.error ? (
+        <Problem message={apiError(data.error)} retry={() => void data.refetch()} />
+      ) : data.isLoading ? (
+        <Skeleton />
+      ) : data.data?.length ? (
+        <div
+          className="table-wrap"
+          tabIndex={0}
+          role="region"
+          aria-label="Synthetic evaluation benchmarks"
+        >
+          <table>
+            <thead>
+              <tr>
+                <th>Configuration</th>
+                <th>Provider / model</th>
+                <th>Dataset / date</th>
+                <th>Passed</th>
+                <th>Coverage</th>
+                <th>Appropriate abstentions</th>
+                <th>Valid citations</th>
+                <th>Failures</th>
+                <th>p95 latency</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.data.map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.configuration}
+                    <small>{titleCase(row.status)}</small>
+                  </td>
+                  <td>
+                    {row.provider}
+                    <small>{row.model}</small>
+                  </td>
+                  <td>
+                    {row.dataset}
+                    <small>
+                      {row.date} · {row.attempted}/{row.cases} attempts
+                    </small>
+                  </td>
+                  <td>
+                    {row.recallAt4 === null
+                      ? row.passed === null
+                        ? "—"
+                        : row.passed + "/" + row.attempted
+                      : "Recall@4 " + row.recallAt4.toFixed(2)}
+                    {row.mrr !== null && <small>MRR {row.mrr.toFixed(2)}</small>}
+                  </td>
+                  <td>{row.answered === null ? "—" : row.answered + "/" + row.attempted}</td>
+                  <td>{row.abstained ?? "—"}</td>
+                  <td>
+                    {row.validCitations === null ? "—" : row.validCitations + "/" + row.attempted}
+                  </td>
+                  <td>{row.failed === null ? "—" : row.failed + "/" + row.attempted}</td>
+                  <td>
+                    {row.p95Ms === null
+                      ? "—"
+                      : row.p95Ms < 1
+                        ? row.p95Ms.toFixed(2) + " ms"
+                        : row.p95Ms >= 1000
+                          ? (row.p95Ms / 1000).toFixed(2) + " s"
+                          : Math.round(row.p95Ms) + " ms"}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <Empty title="No synthetic benchmarks recorded" />
+      )}
+    </Panel>
+  );
+}
+
 function EvaluationDashboard() {
   const { path } = useWorkspace();
   const data = useRead<InvestigationEvaluationSummary[]>(path("/investigation-evaluations"));

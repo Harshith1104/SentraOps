@@ -154,6 +154,8 @@ For evaluation on PowerShell:
 
 Use `.venv/bin/python` on macOS or Linux. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
 
+The 8 December release verification adds resumable synthetic evaluation and an evidence-verified live hybrid path. Open **AI Investigations** to see recorded benchmark results alongside workspace activity. [Evaluation comparison and commands](docs/AI_EVALUATION_RESULTS.md) · [AI queue and load measurements](docs/AI_OPTIMIZATION_REPORT.md) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
+
 ## Engineering notes
 
 - The dashboard uses a bounded recent sample and labels that cap when reached. Availability is the non-5xx share of observed HTTP responses. It excludes periods with zero observations.

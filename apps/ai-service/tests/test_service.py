@@ -238,3 +238,86 @@ def test_aggregate_latency_cannot_establish_network_root_cause():
     assert rejected == 1
     assert checked.hypotheses == []
     assert checked.status == "insufficient_evidence"
+
+
+def test_live_selection_preserves_observation_without_inventing_an_initiating_cause():
+    from main import MechanismSelection, observed_report
+
+    source = reference("log:lookup", "log", "DNS lookup failed with EAI_AGAIN before TCP connect")
+    case = Investigation(service="shipping", title="Request failure", kind="error_rate", evidence=[source])
+    selection = MechanismSelection(source=source.id, contradictory=[], runbooks=[])
+    report = observed_report(case, selection, case.evidence)
+    [hypothesis] = report.hypotheses
+    assert hypothesis.explanation == source.content
+    assert hypothesis.supportQuotes == {source.id: source.content}
+    assert report.missingInformation == ["Independent confirmation of the initiating cause."]
+
+
+def test_live_selection_requires_supplied_operational_evidence_and_can_abstain():
+    from main import MechanismSelection, observed_report
+
+    metric = reference("metric:requests", "metric", "Requests observed at p95 of 800ms")
+    case = Investigation(service="checkout", title="Latency", kind="latency", evidence=[metric])
+    for source in (metric.id, "log:other-workspace"):
+        with pytest.raises(ValueError, match="supplied log or trace"):
+            observed_report(case, MechanismSelection(source=source, contradictory=[], runbooks=[]), case.evidence)
+    report = observed_report(case, MechanismSelection(source=None, contradictory=[], runbooks=[]), case.evidence)
+    assert report.status == "insufficient_evidence"
+    assert not report.hypotheses
+
+
+def test_conflicting_live_selection_abstains_without_storing_a_contradictory_hypothesis():
+    from main import MechanismSelection, observed_report
+
+    source = reference("log:mixed", "log", "The API reported both an upstream timeout and a DB rollback.")
+    case = Investigation(service="checkout", title="Failures", kind="error_rate", evidence=[source])
+    selection = MechanismSelection(source=source.id, contradictory=[source.id], runbooks=[])
+    report = observed_report(case, selection, case.evidence)
+    assert report.status == "insufficient_evidence"
+    assert not report.hypotheses
+    assert "supporting and contradictory" in report.limitations[0]
+
+
+@pytest.mark.parametrize(("reference_id", "status_code"), [("E1", 200), ("E3", 502)])
+def test_live_hybrid_resolves_only_supplied_provider_references(monkeypatch, reference_id, status_code):
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("AI_MODEL", "local-test-model")
+    source = reference("log:967513d2-ca64-4505-9c06-411a35e26fbb", "log", "The export worker hit the open-file limit.")
+    book = reference("runbook:a5a4b013-67cc-43df-962f-b74e744b9052", "runbook", "Check the file descriptor budget.")
+
+    def respond(request):
+        body = json.loads(request.content)
+        evidence = json.loads(body["messages"][1]["content"])["evidence"]
+        assert [item["id"] for item in evidence] == ["E1", "E2"]
+        grammar = body["response_format"]["json_schema"]["schema"]["properties"]
+        assert grammar["source"]["enum"] == [None, "E1"]
+        assert grammar["runbooks"]["maxItems"] == 3
+        selection = json.dumps({"source": reference_id, "contradictory": [], "runbooks": ["E2"]})
+        return httpx.Response(200, json={"choices": [{"message": {"content": selection}}]})
+
+    original = httpx.AsyncClient
+    monkeypatch.setattr(
+        openai_compat.httpx, "AsyncClient",
+        lambda **kwargs: original(**kwargs) if "transport" in kwargs else original(
+            transport=httpx.MockTransport(respond), **kwargs
+        ),
+    )
+    response = client.post("/investigate", headers=headers, json={
+        "service": "exports", "title": "Open failed", "kind": "exceptions", "configuration": "hybrid",
+        "evidence": [source.model_dump(), book.model_dump()],
+    })
+    assert response.status_code == status_code
+    if status_code == 200:
+        report = response.json()["report"]
+        assert report["hypotheses"][0]["supporting"] == [source.id]
+        assert report["runbooks"] == [book.id]
+
+
+def test_evaluation_profile_is_authenticated_and_describes_the_live_contract(monkeypatch):
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("AI_MODEL", "local-test-model")
+    monkeypatch.setenv("AI_TIMEOUT_SECONDS", "75")
+    assert client.get("/evaluation-profile").status_code == 401
+    profile = client.get("/evaluation-profile", headers=headers).json()
+    assert (profile["provider"], profile["model"], profile["timeoutSeconds"]) == ("ollama", "local-test-model", 75)
+    assert len(profile["pipeline"]) == 64

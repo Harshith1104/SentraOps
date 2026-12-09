@@ -74,19 +74,19 @@ function observationEvidence(
   };
 }
 export function verifyReport(report: z.infer<typeof reportSchema>, evidence: Evidence[]) {
-  const ids = new Map(evidence.map((item) => [item.id, item.type]));
-  if (report.runbooks.some((citation) => ids.get(citation) !== "runbook"))
+  const sources = new Map(evidence.map((item) => [item.id, item]));
+  if (report.runbooks.some((citation) => sources.get(citation)?.type !== "runbook"))
     throw new HttpError(502, "Invalid runbook citation.");
   for (const hypothesis of report.hypotheses) {
     const citations = [...hypothesis.supporting, ...hypothesis.contradictory];
     if (hypothesis.supporting.some((id) => hypothesis.contradictory.includes(id)))
       throw new HttpError(502, "Conflicting evidence classification.");
-    if (!hypothesis.supporting.length || citations.some((citation) => !ids.has(citation)))
+    if (!hypothesis.supporting.length || citations.some((citation) => !sources.has(citation)))
       throw new HttpError(502, "Invalid evidence citation.");
     for (const [id, quote] of Object.entries(hypothesis.supportQuotes ?? {})) {
       if (
         !hypothesis.supporting.includes(id) ||
-        !evidence.find((item) => item.id === id)?.content.includes(quote)
+        !sources.get(id)?.content.slice(0, 850).includes(quote)
       )
         throw new HttpError(502, "Invalid supporting excerpt.");
     }
@@ -96,7 +96,7 @@ export function verifyReport(report: z.infer<typeof reportSchema>, evidence: Evi
     (!report.hypotheses.length ||
       !report.hypotheses.some((item) =>
         item.supporting.some((citation) =>
-          ["log", "metric", "trace"].includes(ids.get(citation) ?? ""),
+          ["log", "metric", "trace"].includes(sources.get(citation)?.type ?? ""),
         ),
       ))
   )
@@ -129,6 +129,30 @@ export async function investigate(orgId: string, investigationId: string) {
       throw new HttpError(403, "Investigator can no longer access this workspace.");
     return !!(await Investigations.exists({ orgId, _id: investigationId, state: "running" }));
   };
+  async function requestWhileAuthorized(route: "/plan" | "/investigate", payload: unknown) {
+    const abort = new AbortController();
+    let checking = false;
+    const poll = setInterval(() => {
+      if (checking) return;
+      checking = true;
+      void permitted()
+        .then((allowed) => {
+          if (!allowed) abort.abort();
+        })
+        .catch(() => abort.abort())
+        .finally(() => {
+          checking = false;
+        });
+    }, 1000);
+    try {
+      return await aiRequest(route, payload, aiTimeoutMs, abort.signal);
+    } catch (error) {
+      if (!(await permitted())) return undefined;
+      throw error;
+    } finally {
+      clearInterval(poll);
+    }
+  }
   if (!(await permitted())) return;
   const incident = await findOr404(Incidents.findOne({ orgId, _id: record.incidentId }).lean());
   const started = performance.now();
@@ -214,21 +238,31 @@ export async function investigate(orgId: string, investigationId: string) {
         orgId,
         appId: incident.appId,
       }).lean();
-      return service
-        ? [
-            {
-              id: "service:" + service._id,
-              type: "service",
-              title: service.name,
-              content:
-                "Current health " +
-                service.health +
-                ". Last heartbeat: " +
-                (service.lastHeartbeat?.toISOString() ?? "none"),
-              href: "/services?record=" + service._id,
-            },
-          ]
+      if (!service) return [];
+      const dependencies = service.dependencyIds?.length
+        ? await Services.find({
+            orgId,
+            environment: incident.environment,
+            _id: { $in: service.dependencyIds.slice(0, 5) },
+          })
+            .select("name health lastHeartbeat")
+            .maxTimeMS(2000)
+            .lean()
         : [];
+      return [service, ...dependencies].map((entry) => {
+        return {
+          id: "service:" + entry._id,
+          type: "service" as const,
+          title: entry.name,
+          content:
+            (entry._id === service._id ? "Affected service. " : "Declared dependency. ") +
+            "Current health " +
+            entry.health +
+            ". Last heartbeat: " +
+            (entry.lastHeartbeat?.toISOString() ?? "none"),
+          href: "/services?record=" + entry._id,
+        };
+      });
     },
     search_runbooks: async () =>
       (
@@ -285,6 +319,14 @@ export async function investigate(orgId: string, investigationId: string) {
   let planningTokens = { inputTokens: 0, outputTokens: 0 };
   if (["agentic", "hybrid"].includes(configuration) && env.AI_PROVIDER !== "deterministic") {
     const allowedTools = Object.keys(allowlist).filter((name) => name !== "get_incident_details");
+    const planned = await requestWhileAuthorized("/plan", {
+      title: redactText(incident.title),
+      service: incident.serviceName,
+      kind: incident.kind,
+      evidence: [],
+      configuration,
+    });
+    if (planned === undefined) return;
     const selected = z
       .object({
         tools: z.array(z.string()).min(1).max(7),
@@ -292,23 +334,21 @@ export async function investigate(orgId: string, investigationId: string) {
         inputTokens: z.number().int().nonnegative().optional(),
         outputTokens: z.number().int().nonnegative().optional(),
       })
-      .parse(
-        await aiRequest(
-          "/plan",
-          {
-            title: redactText(incident.title),
-            service: incident.serviceName,
-            kind: incident.kind,
-            evidence: [],
-            configuration,
-          },
-          aiTimeoutMs,
-        ),
-      );
+      .parse(planned);
     if (selected.tools.some((tool) => !allowedTools.includes(tool)))
       throw new HttpError(502, "Tool plan exceeded the read-only allowlist.");
     const chosen = new Set(selected.tools);
-    if (chosen.has("get_trace_details")) chosen.add("search_application_logs");
+    chosen.add("search_application_logs");
+    chosen.add("get_service_metrics");
+    if (configuration === "hybrid") {
+      for (const tool of [
+        "get_trace_details",
+        "get_recent_deployments",
+        "get_service_health",
+        "search_runbooks",
+      ])
+        chosen.add(tool);
+    }
     plan = Object.keys(allowlist).filter(
       (tool) => tool === "get_incident_details" || chosen.has(tool),
     );
@@ -341,39 +381,15 @@ export async function investigate(orgId: string, investigationId: string) {
     await broadcast(orgId, "incidents");
   }
   if (!(await permitted())) return;
-  const abort = new AbortController();
-  const poll = setInterval(
-    () =>
-      void permitted()
-        .then((allowed) => {
-          if (!allowed) abort.abort();
-        })
-        .catch(() => abort.abort()),
-    1000,
-  );
-  let output;
-  try {
-    output = resultSchema.parse(
-      await aiRequest(
-        "/investigate",
-        {
-          title: incident.title,
-          service: incident.serviceName,
-          kind: incident.kind,
-          evidence,
-          configuration,
-        },
-        aiTimeoutMs,
-        abort.signal,
-      ),
-    );
-  } catch (error) {
-    if (!(await permitted())) return;
-    throw error;
-  } finally {
-    clearInterval(poll);
-  }
-  if (!(await permitted())) return;
+  const generated = await requestWhileAuthorized("/investigate", {
+    title: incident.title,
+    service: incident.serviceName,
+    kind: incident.kind,
+    evidence,
+    configuration,
+  });
+  if (generated === undefined || !(await permitted())) return;
+  const output = resultSchema.parse(generated);
   const report = verifyReport(output.report, evidence);
   if (configuration === "hybrid" && output.mode !== "deterministic") {
     for (const hypothesis of report.hypotheses) {

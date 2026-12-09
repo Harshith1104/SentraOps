@@ -12,6 +12,21 @@ docker compose down
 
 Named volumes retain MongoDB, Redis, Prometheus, and Grafana data across restarts. Core services start after MongoDB, Redis, and AI readiness. Nginx exposes the SPA and same-origin API, with upgrade headers for Socket.IO. The web, Node, and Python runtime images run without root. Set `COMPOSE_OTEL_TRACES_ENDPOINT=http://otel:4318/v1/traces` for the collector profile.
 
+The 8 December verification reached Compose configuration validation. The local Docker daemon endpoint was unavailable. To run an isolated smoke test where the daemon is available, use fresh project names and unused loopback ports.
+
+```powershell
+$env:WEB_HOST_PORT = '15173'
+$env:MONGO_HOST_PORT = '37017'
+$env:REDIS_HOST_PORT = '36379'
+docker compose -p sentraops-release-smoke --profile sample --profile monitoring config --quiet
+docker compose -p sentraops-release-smoke up --build -d
+docker compose -p sentraops-release-smoke ps
+Invoke-WebRequest -UseBasicParsing http://127.0.0.1:15173/api/v1/demo/availability
+docker compose -p sentraops-release-smoke down
+```
+
+Before stopping that stack, open port 15173 in Chromium and complete the simulated incident and investigation workflow. The named verification volumes persist after this command.
+
 | Setting                                                           | Usage                                                                                                                  |
 | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `APP_NODE_ENV`                                                    | Compose runtime mode. Set to production only with TLS configured, because cookies become Secure.                       |

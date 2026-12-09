@@ -117,6 +117,18 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
     expect(
       (await client.get(org("/investigation-evaluations")).set(auth(viewer)).expect(200)).body,
     ).toEqual([]);
+    await client.get(org("/evaluation-benchmarks")).expect(401);
+    await client
+      .get(url + "/orgs/" + foreignOrg + "/evaluation-benchmarks")
+      .set(auth())
+      .expect(404);
+    const { body: benchmarks } = await client
+      .get(org("/evaluation-benchmarks"))
+      .set(auth(viewer))
+      .expect(200);
+    expect(benchmarks).toContainEqual(
+      expect.objectContaining({ id: "release-hybrid-compact", status: "complete", attempted: 8 }),
+    );
     await client.post(org("/demo/scenario")).set(auth()).send({ scenario: "downtime" }).expect(403);
   });
   test("registers a scoped application and processes telemetry once with a live update", async () => {

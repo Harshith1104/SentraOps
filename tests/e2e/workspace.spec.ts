@@ -197,6 +197,11 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(
     page.getByRole("region", { name: "Investigation evaluation results" }),
   ).toContainText("deterministic");
+  const benchmarks = page.getByRole("region", { name: "Synthetic evaluation benchmarks" });
+  const heldOut = benchmarks.getByRole("row").filter({ hasText: "release sample (8 cases)" });
+  await expect(heldOut).toContainText("qwen2.5-coder:7b");
+  await expect(heldOut).toContainText("8/8 attempts");
+  await expect(heldOut.getByRole("cell").nth(3)).toHaveText("7/8");
   await screenshot(page, "ai-evaluation-1440");
 });
 test("opens scoped service search and inspects an unhealthy service's logs by keyboard", async ({

@@ -68,6 +68,14 @@ def constrain_citations(schema, evidence):
     properties = schema["properties"]
     if "tools" in properties:
         return schema
+    if "source" in properties:
+        direct = sorted({item["id"] for item in evidence if item["type"] in ("log", "trace")})
+        properties["source"] = {"enum": [None, *direct]}
+        exact_ids(properties["contradictory"], evidence)
+        exact_ids(properties["runbooks"], [item for item in evidence if item["type"] == "runbook"])
+        properties["contradictory"].setdefault("maxItems", 5)
+        properties["runbooks"].setdefault("maxItems", 3)
+        return schema
     if "citations" in properties:
         exact_ids(properties["citations"], evidence)
         return schema
@@ -98,6 +106,15 @@ async def provider_request(
         raise RuntimeError("The configured model or provider credential is missing")
     schema = output.model_json_schema()
     bounded = bounded_input(payload)
+    supplied = {item["id"] for item in bounded["evidence"]}
+    selection_output = "source" in schema["properties"]
+    references = {}
+    if selection_output:
+        # Compact grammar choices leave room for the result when sources have long storage IDs.
+        for index, item in enumerate(bounded["evidence"], start=1):
+            reference = f"E{index}"
+            references[reference] = item["id"]
+            item["id"] = reference
     schema = constrain_citations(schema, bounded["evidence"])
     messages = [
         {"role": "system", "content": instructions + " Keep each field concise. Return one JSON object conforming to this schema. "
@@ -120,7 +137,7 @@ async def provider_request(
                 headers={"Authorization": f"Bearer {api_key}"},
                 json={
                     "model": model, "messages": messages, "response_format": response_format,
-                    "max_tokens": 240 if output.__name__ == "ToolPlan" else 1600 if mode == "ollama" else 1900, "temperature": 0,
+                    "max_tokens": 240 if output.__name__ in ("ToolPlan", "MechanismSelection") else 1600 if mode == "ollama" else 1900, "temperature": 0,
                 },
             ),
             timeout=timeout,
@@ -132,12 +149,20 @@ async def provider_request(
             raise ValueError("Provider output exceeded its token budget")
         text = data["choices"][0]["message"]["content"]
         result = output.model_validate_json(text)
+        if selection_output:
+            selection = result.model_dump()
+            source = selection["source"]
+            result = output.model_validate({
+                "source": references[source] if source is not None else None,
+                "contradictory": [references[item] for item in selection["contradictory"]],
+                "runbooks": [references[item] for item in selection["runbooks"]],
+            })
         usage = data.get("usage") or {}
         counts = {
             key: int(usage[original])
             for key, original in (("inputTokens", "prompt_tokens"), ("outputTokens", "completion_tokens"))
             if isinstance(usage.get(original), int)
         }
-        return result, counts, {item["id"] for item in bounded["evidence"]}
+        return result, counts, supplied
     except (KeyError, IndexError, TypeError) as error:
         raise ValueError("Provider response is incomplete") from error

@@ -1,0 +1,47 @@
+# Investigation evaluation results
+
+Verified locally on 8 December 2026 with Ollama 0.21.2 and the installed `qwen2.5-coder:7b` model on an NVIDIA RTX 3050 laptop GPU with 6 GB of VRAM. All fixture telemetry is simulated. The release corpus adds 18 development and 32 originally held-out scenarios to the original five and the eight previously reviewed cases. The comparison used four common cases and an eight-case extended hybrid sample. A second frozen pipeline ran ten cases after a conflict-handling fix. The release pipeline uses compact provider-side references and ran on six fresh mechanism cases plus two previously evaluated abstention cases. The offline configurations ran on supplied evidence. Their scores do not measure the live planner or retrieval ranking.
+
+## Recorded comparison
+
+| Configuration and sample                 | Passed / attempted | Mechanism cases passed | Answered | Appropriate abstentions | Structured / valid citations |     p95 |
+| ---------------------------------------- | -----------------: | ---------------------: | -------: | ----------------------: | ---------------------------: | ------: |
+| Deterministic original fixtures          |                5/5 |                    4/4 |      4/5 |                     1/1 |                          5/5 | 0.38 ms |
+| Original Ollama, historical title rubric |                2/5 |                      — |        — |                       — |                            — | 35.10 s |
+| Standalone LLM, common sample            |                4/4 |                    2/2 |      2/4 |                     2/2 |                          4/4 | 19.99 s |
+| LLM with RAG, common sample              |                4/4 |                    2/2 |      2/4 |                     2/2 |                          4/4 | 18.24 s |
+| Agentic fixture, common sample           |                4/4 |                    2/2 |      2/4 |                     2/2 |                          4/4 | 22.03 s |
+| Source-selection hybrid, common sample   |                4/4 |                    2/2 |      2/4 |                     2/2 |                          4/4 |  8.60 s |
+| Source-selection hybrid, extended sample |                7/8 |                    4/5 |      4/8 |                     3/3 |                          7/8 |  8.60 s |
+| Hybrid after conflict handling           |              10/10 |                    8/8 |     8/10 |                     2/2 |                        10/10 |  2.02 s |
+| Release hybrid with compact references   |                7/8 |                    5/6 |      5/8 |                     2/2 |                          8/8 |  1.96 s |
+
+The common subset is one-based fixture positions 1, 3, 4 and 6. The extended sample adds 9, 14, 22 and 30. Submitted provider requests contain incident context and evidence. Expected mechanisms, citations and abstention labels remain evaluator-side. A pass requires the fixture mechanism, labelled supporting records and required applicable runbook, or an expected abstention. Valid citations and structure count against all attempts. Coverage counts investigated reports. Accuracy among answered cases was 4/4 on the extended hybrid sample and 2/2 for each live configuration on the common sample. The extended hybrid produced one invalid result and zero incorrect abstentions, timeouts or deterministic fallbacks. Each live common run produced zero failures, timeouts or fallbacks.
+
+Provider usage for standalone, RAG, agentic, extended hybrid, conflict-handling hybrid and release hybrid was 3,169/895, 3,241/890, 3,245/903, 1,961/184, 2,775/260 and 2,178/195 input/output tokens respectively. Local inference used no billed provider API. Latencies include failures and use nearest-rank p95. The release run produced 5/5 correct answered cases, one incorrect abstention on the autoscaler mechanism and zero errors, timeouts or fallbacks. It reached the numeric mechanism and structure targets on this small sample. Different case mixes and warmup order limit latency comparisons.
+
+The original expanded fixture runs returned standalone 1/5, RAG 2/5, agentic 3/5 and hybrid 1/5. The recovered refined hybrid run completed its five attempts at 2/5 and 50.36 s p95. The old eight-case held-out file returned 8/8 under a permissive lexical rubric. Human review found the unsupported DNS and memory-leak explanations. These cases now serve as development examples. The benchmark endpoint retains the historical results with their rubric labels.
+
+In the extended source-selection run, fixture 22 combined a schema mismatch and a separate DNS failure in one log. A targeted replay reproduced Ollama selecting that single source as both support and contradiction. The updated verifier returned a valid abstention on replay. The fixture expected a diagnosis, so that abstention remains a rubric failure. Fixture 22 is a reviewed development case. Its original corpus position stays frozen for reproduction and it was excluded from both later samples.
+
+A controlled replay of the separate live checkout simulation showed that both attempts exhausted the 240-token selection budget. The release adapter uses short evidence references and revalidates their mapping before storage. The release sample used the same 240-token bound. Its frozen pipeline fingerprint starts with `1bb9973f6448`. The two reused abstention cases were included as regression checks and did not guide the compact-reference change.
+
+The mechanism rubric combines an expected phrase and required source IDs. It cannot provide a general semantic-support or hallucination rate. Review of the initial comparison showed that all four accepted extended hybrid diagnoses directly quoted the observed mechanism. The standalone common results overgeneralized blocked partner callbacks into service unavailability in one answer. No unauthorized tool executed in the mocked allowlist and tenant-isolation tests. The supplied-evidence comparison alone cannot establish tool safety. [Verifier and retrieval](AI_OPTIMIZATION_REPORT.md)
+
+## Reproduce and resume
+
+Set up the local provider using the [provider guide](AI_ENGINEERING.md). Run the comparison against the local private AI service with its matching `AI_SHARED_SECRET`.
+
+```powershell
+$python = '.venv/Scripts/python.exe'
+& $python tests/ai-evaluation/evaluate.py --mode deterministic --configuration agentic --output .runtime/recheck-deterministic.json
+$common = '--case','1','--case','3','--case','4','--case','6'
+foreach ($mode in 'standalone','rag','agentic','hybrid') {
+    & $python tests/ai-evaluation/evaluate.py --mode live --configuration $mode --dataset tests/ai-evaluation/heldout-release.json @common --output ".runtime/recheck-$mode.json"
+}
+$release = '--case','15','--case','16','--case','17','--case','18','--case','19','--case','20','--case','21','--case','23'
+& $python tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --dataset tests/ai-evaluation/heldout-release.json @release --output .runtime/release-hybrid-compact.json
+node tests/ai-evaluation/retrieval.mjs
+```
+
+The evaluator atomically saves `<output>.progress.json` after each case and skips matching completed attempts. Model, provider, timeout, pipeline, dataset, case selection and evaluator digests must match. Reuse the exact command to resume, or add `--retry-failed` to replace only provider errors. A nonzero exit can mean the evaluation finished with a failed rubric. Inspect the artifact's completion state and use a new path after changes to the fingerprint. `docs/ai-benchmarks.json` is the sanitized artifact displayed in Sentra Command. Raw reports and local inference logs live in ignored `.runtime/`.

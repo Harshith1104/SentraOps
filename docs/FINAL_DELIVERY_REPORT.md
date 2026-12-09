@@ -1,5 +1,24 @@
 # SentraOps final delivery report
 
+## AI release verification · 8 December 2026
+
+The release preserves the existing Sentra Command investigation workstation and adds verified source selection, explicit conflict abstention, compact provider references, resumable evaluation, a measured lexical reranking change and a benchmark panel sourced from validated records. Local Ollama and credential-free deterministic workflows both persisted tenant-scoped reports. The release hybrid passed 7/8, with 5/6 fresh mechanism cases, 2/2 appropriate abstention checks and 8/8 valid structured results. Earlier pipeline results remain recorded separately. [Comparison and reproducibility](AI_EVALUATION_RESULTS.md)
+
+| Verification                           | Result                                                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit, integration, Chromium and Python | 55 passed across 16 unit, 8 integration, 6 Chromium and 25 Python checks                                                                                                        |
+| Static and build                       | Lint, formatting, typecheck, frontend and backend builds passed                                                                                                                 |
+| Dependency audits                      | npm and Python audits reported zero known vulnerabilities after the ESLint dependency `minimatch` was updated in the lockfile. Python dependency consistency passed.            |
+| Live processing                        | Queue overlap, duplicate rejection, native report persistence and cancellation were verified using simulated data                                                               |
+| Load and frontend                      | 800 and 10,000 observations stored per run with zero request errors. Cold landing JavaScript was 122,123 bytes.                                                                 |
+| Containers                             | Compose 2.39.4 parsed the default and sample/monitoring configurations. The Windows Docker daemon pipe was unavailable, so image builds and a container smoke test remain open. |
+
+The Chromium matrix covered the account and workspace setup, tenant boundaries, simulated detection and resolution, source navigation, keyboard search, themes, responsive routes, versioned knowledge and assistant conversation persistence. [Investigation workspace capture](screenshots/release/investigation-1440.png) · [Evaluation dashboard capture](screenshots/release/ai-evaluation-1440.png)
+
+Start the compiled Windows stack with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Sample`. Open the public demo, trigger a **Demo Lab** fault, open its incident, run **Hybrid**, and open **AI Investigations** for measured comparisons. The installation prerequisites and manual steps are in the [README](../README.md#windows-powershell). Native live tests require [opt-in provider setup](AI_ENGINEERING.md#enable-live-inference-on-windows).
+
+The verified release scope is the local compiled product. Docker execution, hosted providers, Atlas vector retrieval and hosted deployment remain pending. The synthetic quality and single-host load measurements do not establish a production reliability or latency guarantee. [Load measurements](AI_OPTIMIZATION_REPORT.md) · [Deployment](DEPLOYMENT.md) · [Current limitations](KNOWN_ISSUES.md)
+
 ## Sentra Command redesign · 3 December 2026
 
 The local product adds an operational command strip, workspace search, service topology with declared dependencies, a correlated timeline, contextual inspectors and an evidence-first investigation workspace. The redesign includes before-and-after Chromium captures, a responsive simulated preview and both themes. [Redesign report](REDESIGN_REPORT.md)

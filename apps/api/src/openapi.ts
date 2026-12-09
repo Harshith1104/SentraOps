@@ -123,6 +123,7 @@ for (const [method, path, summary] of [
   ["get", "/incidents/{incidentId}/postmortem", "Export a postmortem"],
   ["get", "/investigations", "List investigation runs"],
   ["get", "/investigation-evaluations", "Read scoped investigation outcomes"],
+  ["get", "/evaluation-benchmarks", "Read bundled synthetic evaluation benchmarks"],
   ["patch", "/investigations/{investigationId}", "Cancel or review an investigation"],
   ["get", "/rules", "Read monitoring rules"],
   ["get", "/knowledge", "List, retrieve, or inspect knowledge documents"],

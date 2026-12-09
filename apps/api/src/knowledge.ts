@@ -6,6 +6,18 @@ import { Chunks, Documents, Versions } from "./db.js";
 import { requireRole } from "./auth.js";
 import { audit, broadcast, findOr404, HttpError, parse, queue, redactText } from "./runtime.js";
 
+const investigationFailure = z.object({
+  detail: z.object({
+    code: z.enum(["provider_timeout", "provider_http", "configuration", "invalid_output"]),
+  }),
+});
+const investigationFailureMessages = {
+  provider_timeout: "AI provider did not respond before the deadline.",
+  provider_http: "AI provider returned an upstream error.",
+  configuration: "AI provider configuration is incomplete.",
+  invalid_output: "AI provider output did not pass investigation validation.",
+};
+
 export async function aiRequest(
   path: "/investigate" | "/plan" | "/assistant" | "/embed" | "/extract",
   data: unknown,
@@ -20,13 +32,19 @@ export async function aiRequest(
     body: JSON.stringify(data),
     signal: signal ? AbortSignal.any([timeoutSignal, signal]) : timeoutSignal,
   });
-  if (!response.ok)
+  if (!response.ok) {
+    if (path === "/investigate" && response.status === 502) {
+      const result = investigationFailure.safeParse(await response.json().catch(() => null));
+      if (result.success)
+        throw new HttpError(502, investigationFailureMessages[result.data.detail.code]);
+    }
     throw new HttpError(
       response.status === 422 ? 422 : 502,
       response.status === 422
         ? "The AI service could not process this input."
         : "AI service temporarily unavailable.",
     );
+  }
   return response.json() as Promise<unknown>;
 }
 export function chunkText(value: string, size = 900, overlap = 120) {
@@ -169,17 +187,24 @@ export async function retrieve(orgId: string, query: string, limit = 8, tag?: st
     .select("version")
     .lean();
   const versions = new Map(current.map((doc) => [doc._id, doc.version]));
-  const termsSet = new Set(terms.split(" "));
+  const queryTerms = terms ? terms.split(" ") : [];
+  const queryPhrases = queryTerms.slice(1).map((term, index) => queryTerms[index] + " " + term);
+  const termWeights = queryTerms.map((term) => (/[_\d]/.test(term) ? 2 : 1));
   const ranked = chunks
     .filter((chunk) => versions.get(chunk.documentId) === chunk.version)
     .map((chunk, rank) => {
       const title = new Set(retrievalTerms(chunk.title).split(" "));
       const body = new Set(retrievalTerms(chunk.text, 256).split(" "));
-      const overlap = [...termsSet].reduce(
-        (score, term) => score + (title.has(term) ? 3 : 0) + (body.has(term) ? 1 : 0),
+      const excerpt = " " + chunk.text.toLowerCase().replace(/[^\p{L}\p{N}_]+/gu, " ") + " ";
+      const overlap = queryTerms.reduce(
+        (score, term, index) =>
+          score + termWeights[index] * ((title.has(term) ? 0.75 : 0) + (body.has(term) ? 1 : 0)),
         0,
       );
-      return { chunk, score: overlap + 1 / (rank + 1) };
+      const phraseCount = queryPhrases.filter((phrase) =>
+        excerpt.includes(" " + phrase + " "),
+      ).length;
+      return { chunk, score: overlap + phraseCount + 0.5 / (rank + 1) };
     })
     .sort((a, b) => b.score - a.score);
   const seen = new Set<string>();

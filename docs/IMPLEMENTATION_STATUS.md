@@ -1,5 +1,14 @@
 # Implementation status
 
+## Release verification checkpoint · 8 December 2026
+
+- Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.
+- Added a source-selection contract for live hybrid, scoped agent prerequisites and an authenticated benchmark endpoint. Expanded the synthetic corpus by 50 labelled cases. The intermediate frozen hybrid passed 10/10. The release pipeline with compact provider references passed 7/8, including 5/6 fresh mechanism cases and 2/2 abstention regressions. The reviewed conflict regression returns an explicit abstention and still misses its expected diagnosis.
+- Changed lexical reranking. On four noisy queries, Recall@4 stayed at 1.00 and MRR moved from 0.625 to 0.750. No superseded or foreign document appeared.
+- The compiled local Ollama worker persisted a verified report, rejected a duplicate and stored and detected a separate simulated incident during inference. Before compaction the checkout fixture reached its token ceiling twice. After compaction it persisted an abstention in 6.726 s. Cancellation and replacement left both requests cancelled. The overlapping 10,000-record dashboard run stored every observation with zero HTTP errors at 83.76 ms p95. Landing JavaScript was 122,123 bytes.
+- Backend and frontend builds, lint, typecheck, 16 unit, 8 integration, 6 Chromium and 25 Python checks passed. Audits reported zero known dependency vulnerabilities. New screenshots and sanitized benchmark results are in `docs/screenshots/release` and `docs/ai-benchmarks.json`.
+- Remaining execution is the isolated Docker smoke test when an engine is available. The next command is `docker compose -p sentraops-release-smoke up --build -d` with the loopback port settings in [deployment](DEPLOYMENT.md). The [evaluation results](AI_EVALUATION_RESULTS.md) list exact resumption commands. [Final delivery](FINAL_DELIVERY_REPORT.md)
+
 ## Advanced AI implementation ? 4 December 2026
 
 - Preserved Sentra Command layouts and the original 41 tests. Added shared configuration contracts, model/verification metadata, dedicated AI worker concurrency, scoped read-only model tool planning, hybrid excerpt gates, diversified retrieval and the investigation evaluation table.

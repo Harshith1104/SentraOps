@@ -158,6 +158,26 @@ export interface InvestigationEvaluationSummary {
   rejectedHypotheses: number;
   averageMs: number | null;
 }
+export const evaluationBenchmarkSchema = z.object({
+  id: z.string().max(100),
+  date: z.iso.date(),
+  dataset: z.string().max(140),
+  configuration: z.string().max(60),
+  provider: z.string().max(60),
+  model: z.string().max(100).nullable(),
+  status: z.enum(["historical", "preliminary", "complete", "incomplete"]),
+  attempted: z.number().int().nonnegative(),
+  cases: z.number().int().positive(),
+  passed: z.number().int().nonnegative().nullable(),
+  answered: z.number().int().nonnegative().nullable(),
+  abstained: z.number().int().nonnegative().nullable(),
+  validCitations: z.number().int().nonnegative().nullable(),
+  failed: z.number().int().nonnegative().nullable(),
+  p95Ms: z.number().nonnegative().nullable(),
+  recallAt4: z.number().min(0).max(1).nullable(),
+  mrr: z.number().min(0).max(1).nullable(),
+});
+export type EvaluationBenchmark = z.infer<typeof evaluationBenchmarkSchema>;
 export const reportSchema = z.object({
   summary: z.string().max(2500),
   affectedComponents: z.array(z.string().max(150)).max(15),

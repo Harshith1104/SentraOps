@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import {
   environment,
+  evaluationBenchmarkSchema,
   id,
   investigationInput,
   ruleSchema,
@@ -35,8 +36,11 @@ import { requireRole } from "./auth.js";
 import { getRules } from "./detection.js";
 import { csv, mean, withinHours, dashboard } from "./telemetry.js";
 import { assembleReport, enqueueReport } from "./reports.js";
+import benchmarkArtifact from "../../../docs/ai-benchmarks.json" with { type: "json" };
 
 export const incidentRouter = Router();
+const benchmarks = z.array(evaluationBenchmarkSchema).max(30).parse(benchmarkArtifact);
+incidentRouter.get("/evaluation-benchmarks", (_req, res) => res.json(benchmarks));
 incidentRouter.get("/investigation-evaluations", async (req, res) => {
   const results = await Investigations.aggregate([
     { $match: { orgId: req.tenant.orgId } },
