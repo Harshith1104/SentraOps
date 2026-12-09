@@ -1,5 +1,6 @@
 import { Worker, type Job } from "bullmq";
 import { createServer } from "node:http";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { env } from "../../../packages/config/env.js";
 import { id, telemetryBatch } from "../../../packages/shared/contracts.js";
@@ -151,7 +152,14 @@ const health = createServer((request, response) => {
     return;
   }
   void redisPing().then(
-    () => response.writeHead(worker.isRunning() && aiWorker.isRunning() ? 200 : 503).end(),
+    () =>
+      response
+        .writeHead(
+          mongoose.connection.readyState === 1 && worker.isRunning() && aiWorker.isRunning()
+            ? 200
+            : 503,
+        )
+        .end(),
     () => response.writeHead(503).end(),
   );
 });

@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       mongo:
-        image: mongo:8.0.23
+        image: mongo:7.0.48
         ports: ["27017:27017"]
         options: --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'" --health-interval 10s --health-timeout 5s --health-retries 12
       redis:
@@ -69,7 +69,51 @@ jobs:
 
   containers:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: sentraops-ci
+      WEB_HOST_PORT: "15173"
+      MONGO_HOST_PORT: "37017"
+      REDIS_HOST_PORT: "36379"
+      MONGO_IMAGE: mongo:7.0.48
+      TEST_WEB_URL: http://127.0.0.1:15173
     steps:
       - uses: actions/checkout@v5
-      - run: docker compose config --quiet
-      - run: docker compose build api web ai
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: docker compose --profile sample --profile monitoring config --quiet
+      - run: docker compose --profile sample up --build --wait --wait-timeout 120
+      - name: Verify the simulated workflow through the containerized proxy
+        run: npm run e2e -- --grep "runs a simulated incident"
+      - name: Verify persisted observations and resolution after restart
+        run: |
+          state() {
+            docker compose exec -T mongo mongosh --quiet sentraops --eval '
+              const incident = db.incidents.findOne({status:"resolved"});
+              if (!incident || !db.telemetries.findOne({orgId:incident.orgId,serviceId:incident.serviceId}) ||
+                  !db.investigations.findOne({orgId:incident.orgId,incidentId:incident._id,state:"completed"})) quit(1);
+              print(incident._id);
+            '
+          }
+          recorded="$(state)"
+          test -n "$recorded"
+          docker compose restart mongo redis ai api worker web
+          docker compose --profile sample up --wait --wait-timeout 120
+          test "$recorded" = "$(state)"
+          curl -fsS "$TEST_WEB_URL/api/v1/demo/availability"
+      - name: Capture logs and stop containers
+        if: always()
+        run: |
+          docker compose --profile sample logs --no-color > compose.log
+          docker compose --profile sample down
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: container-workflow
+          path: |
+            compose.log
+            test-results

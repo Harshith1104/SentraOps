@@ -1,5 +1,12 @@
 # Implementation status
 
+## Engineering expansion recovery · 9 December 2026
+
+- Reverified the previous AI milestone with 16 unit, 8 integration, 6 Chromium and 25 Python checks plus deterministic 5/5. Committed and pushed it as `62cd17e` on `main`. Local verification uses the isolated `sentra_expansion_verify` database and queue prefix `sentra-expansion-verify`.
+- Two matched idle runs measured 31.22 and 28.14 ms dashboard p95 at 800 observations, and 57.58 and 54.70 ms at 10,000. All submitted observations were stored with zero errors.
+- Local Compose parses the default and optional profiles. The Windows engine pipe and WSL Docker socket are absent. CI on `62cd17e` built the images, but the native test job stopped because the runner kernel is incompatible with MongoDB 8.0.23. The follow-up uses a pinned compatible CI database and tests the proxy, demo workflow and storage across a restart.
+- Next milestone is Sentra Reliability, followed by Trace, Impact, Change, Resolve and Replay. Keep AI inference isolated and run the focused unit, integration and browser tests after each slice. Reproduce the built baseline using `npm.cmd run build` and `powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Sample`.
+
 ## Release verification checkpoint · 8 December 2026
 
 - Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.
