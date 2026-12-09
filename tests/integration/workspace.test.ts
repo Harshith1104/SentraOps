@@ -858,6 +858,139 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
     });
   }, 90000);
 
+  test("binds human approval and verifies one execution of isolated demo recovery", async () => {
+    const demo = (await client.post(url + "/demo/session").expect(201)).body.accessToken;
+    const [workspace] = (
+      await client
+        .get(url + "/orgs")
+        .set(auth(demo))
+        .expect(200)
+    ).body;
+    const root = url + "/orgs/" + workspace._id;
+    const fault = (
+      await client
+        .post(root + "/demo/scenario")
+        .set(auth(demo))
+        .send({ scenario: "database_timeout" })
+        .expect(202)
+    ).body;
+    const incident = await until(async () => {
+      const available = (
+        await client
+          .get(root + "/incidents")
+          .query({ serviceId: fault.serviceId })
+          .set(auth(demo))
+          .expect(200)
+      ).body.items;
+      return available.find((entry: { kind: string }) => entry.kind === "database");
+    });
+    const incidentPath = root + "/incidents/" + incident._id;
+    const run = (
+      await client
+        .post(incidentPath + "/investigations")
+        .set(auth(demo))
+        .send({})
+        .expect(202)
+    ).body;
+    await until(async () => {
+      const [record] = (
+        await client
+          .get(root + "/investigations")
+          .query({ record: run._id })
+          .set(auth(demo))
+          .expect(200)
+      ).body;
+      return record?.state === "completed" ? record : undefined;
+    });
+    const invite = (
+      await client
+        .post(root + "/settings/invitations")
+        .set(auth(demo))
+        .send({ email: viewerEmail, role: "engineer" })
+        .expect(201)
+    ).body;
+    await client
+      .post(url + "/orgs/invitations/accept")
+      .set(auth(viewer))
+      .send({ token: invite.token })
+      .expect(200);
+    const payload = {
+      action: "restore_simulated_service",
+      investigationId: run._id,
+      requestId: randomUUID(),
+    };
+    const create = (requestId = payload.requestId) =>
+      client
+        .post(incidentPath + "/remediations")
+        .set(auth(demo))
+        .send({ ...payload, requestId });
+    await client
+      .post(org("/incidents/" + incidentId + "/remediations"))
+      .set(auth())
+      .send(payload)
+      .expect(403);
+    const cancelled = (await create().expect(201)).body;
+    const cancelledPath = root + "/remediations/" + cancelled._id;
+    await client.patch(cancelledPath).set(auth(demo)).send({ action: "cancel" }).expect(200);
+    await client
+      .patch(cancelledPath)
+      .set(auth(demo))
+      .send({ action: "approve", binding: cancelled.binding })
+      .expect(409);
+    const key = randomUUID();
+    const proposal = (await create(key).expect(201)).body;
+    expect((await create(key).expect(200)).body._id).toBe(proposal._id);
+    await create(randomUUID()).expect(409);
+    const plan = root + "/remediations/" + proposal._id;
+    await client.patch(plan).set(auth(demo)).send({ action: "validate" }).expect(200);
+    await client
+      .patch(plan)
+      .set(auth(viewer))
+      .send({ action: "approve", binding: proposal.binding })
+      .expect(403);
+    await client
+      .patch(org("/remediations/" + proposal._id))
+      .set(auth())
+      .send({ action: "approve", binding: proposal.binding })
+      .expect(404);
+    await client
+      .patch(plan)
+      .set(auth(demo))
+      .send({ action: "approve", binding: "0".repeat(64) })
+      .expect(409);
+    await client
+      .patch(plan)
+      .set(auth(demo))
+      .send({ action: "approve", binding: proposal.binding })
+      .expect(200);
+    await client
+      .patch(plan)
+      .set(auth(demo))
+      .send({ action: "approve", binding: proposal.binding })
+      .expect(409);
+    const verified = await until(async () => {
+      const plans = (
+        await client
+          .get(incidentPath + "/remediations")
+          .set(auth(demo))
+          .expect(200)
+      ).body;
+      const current = plans.find((item: { _id: string }) => item._id === proposal._id);
+      if (current.state === "failed") throw new Error("Simulated recovery failed verification.");
+      return current.state === "succeeded" ? current : undefined;
+    });
+    expect(verified.verification.healthyRequests).toBe(32);
+    expect(verified.history.map((item: { state: string }) => item.state)).toEqual([
+      "proposed",
+      "validated",
+      "awaiting_approval",
+      "approved",
+      "executing",
+      "succeeded",
+    ]);
+    await create(randomUUID()).expect(409);
+  }, 30000);
+
   test("revokes ingestion keys and active sessions", async () => {
     const keys = (
       await client

@@ -175,6 +175,16 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await page.getByRole("button", { name: "Report", exact: true }).click();
   await page.getByRole("button", { name: "Approve report" }).click();
   await expect(page.getByText("Review recorded")).toBeVisible();
+  await page.getByRole("button", { name: "Propose recovery" }).click();
+  await page.getByRole("button", { name: "Validate proposal" }).click();
+  await page.getByRole("button", { name: "Review recovery" }).click();
+  await page
+    .getByRole("dialog", { name: "Approve simulated recovery" })
+    .getByRole("button", { name: "Approve and execute recovery" })
+    .click();
+  await expect(page.getByText("Healthy requests verified", { exact: true })).toBeVisible();
+  await expect(page.getByText("Stored healthy requests", { exact: true })).toBeVisible();
+  await screenshot(page, "remediation-1440");
   const incidentUrl = page.url();
   await page
     .getByRole("navigation", { name: "Main navigation" })
@@ -208,6 +218,7 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "Audit Logs" }).click();
   await expect(page.getByText("Investigation approve", { exact: true })).toBeVisible();
+  await expect(page.getByText("Remediation succeeded", { exact: true })).toBeVisible();
   await expect(page.getByText(/acknowledged → resolved/)).toBeVisible();
   await screenshot(page, "audit-1440");
   await nav.getByRole("link", { name: "Overview" }).click();

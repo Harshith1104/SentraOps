@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   Activity,
@@ -170,6 +170,9 @@ export function IncidentsPage() {
   );
 }
 
+const RemediationPanel = lazy(() =>
+  import("./remediation-panel.js").then(({ RemediationPanel }) => ({ default: RemediationPanel })),
+);
 export function IncidentDetail() {
   const { incidentId = "" } = useParams();
   return <IncidentDetailView key={incidentId} incidentId={incidentId} />;
@@ -496,6 +499,16 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
           {investigation?.evidence?.length ? (
             <EvidenceInspector sources={investigation.evidence} />
           ) : null}
+          {org.demo && tab === "investigation" && (
+            <Suspense fallback={<Skeleton lines={2} />}>
+              <RemediationPanel
+                incident={incident}
+                investigationId={
+                  data.data?.investigations.find((item) => item.state === "completed")?._id
+                }
+              />
+            </Suspense>
+          )}
           <Panel title="Postmortem">
             <div className="padded form">
               <button className="button secondary" onClick={() => void exportReport("md")}>

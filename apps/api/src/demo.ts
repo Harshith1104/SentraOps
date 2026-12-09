@@ -20,7 +20,7 @@ import { requireRole, signedIn, startSession } from "./auth.js";
 import { createOrg } from "./organizations.js";
 import { enqueueTelemetry } from "./telemetry.js";
 import { simulatedObjective } from "./reliability.js";
-import { audit, findOr404, HttpError, parse, queue } from "./runtime.js";
+import { audit, enforceQuota, findOr404, HttpError, parse, queue } from "./runtime.js";
 
 const ensureEnabled = () => {
   if (env.DEMO_ENABLED !== "true") throw new HttpError(404, "Demo Lab is disabled.");
@@ -55,6 +55,7 @@ demoRouter.post("/demo/scenario", requireRole("engineer"), async (req, res) => {
   if (!req.tenant.demo)
     throw new HttpError(403, "Demo Lab requires an isolated simulated workspace.");
   const { orgId } = req.tenant;
+  await enforceQuota("demo-scenario", orgId, 12);
   const input = parse(demoScenarioInput, req.body);
   const app = await findOr404(
     Apps.findOne({ orgId, demo: true }).lean(),

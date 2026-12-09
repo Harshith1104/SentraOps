@@ -11,6 +11,7 @@ import type {
 } from "../../../packages/shared/contracts.js";
 import type { ObjectiveSettings } from "../../../packages/shared/reliability.js";
 import type { TraceSpan } from "../../../packages/shared/traces.js";
+import type { RemediationState } from "../../../packages/shared/remediation.js";
 
 type RecordBase = { _id: string; createdAt: Date; updatedAt: Date };
 type Tenant = RecordBase & { orgId: string };
@@ -336,6 +337,69 @@ export const Reports = model<Tenant & { incidentId: string; markdown: string; sn
   "IncidentReport",
   { ...org, incidentId: required, markdown: required, snapshot: mixed },
   [[{ orgId: 1, incidentId: 1 }, { unique: true }]],
+);
+export type RemediationRecord = Tenant & {
+  incidentId: string;
+  investigationId: string;
+  appId: string;
+  serviceId: string;
+  serviceName: string;
+  environment: string;
+  action: "restore_simulated_service";
+  parameters: { healthyRequests: number };
+  state: RemediationState;
+  active: boolean;
+  occupied: boolean;
+  binding: string;
+  requestId: string;
+  expiresAt: Date;
+  proposedBy: string;
+  approvedBy?: string;
+  evidence: Evidence[];
+  expectedEffect: string;
+  risk: string;
+  history: Array<{ state: RemediationState; at: Date; actorId?: string; detail?: string }>;
+  startedAt?: Date;
+  telemetryJobId?: string;
+  verification?: { healthyRequests: number; serviceHealth: string; signalRecovered: boolean };
+};
+export const Remediations = model<RemediationRecord>(
+  "Remediation",
+  {
+    ...org,
+    incidentId: required,
+    investigationId: required,
+    appId: required,
+    serviceId: required,
+    serviceName: required,
+    environment: required,
+    action: required,
+    parameters: mixed,
+    state: required,
+    active: Boolean,
+    occupied: Boolean,
+    binding: required,
+    requestId: required,
+    expiresAt: Date,
+    proposedBy: required,
+    approvedBy: String,
+    evidence: [mixed],
+    expectedEffect: required,
+    risk: required,
+    history: [mixed],
+    startedAt: Date,
+    telemetryJobId: String,
+    verification: mixed,
+  },
+  [
+    [{ orgId: 1, requestId: 1 }, { unique: true }],
+    [
+      { orgId: 1, incidentId: 1, occupied: 1 },
+      { unique: true, partialFilterExpression: { occupied: true } },
+    ],
+    [{ orgId: 1, incidentId: 1, createdAt: -1 }],
+    [{ orgId: 1, active: 1, createdAt: 1 }],
+  ],
 );
 export const Timeline = model<
   Tenant & { incidentId: string; action: string; detail: string; actorId?: string }

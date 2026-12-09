@@ -33,6 +33,12 @@
 - Signed fixtures verified repository association, successful-deployment timestamps, logical duplicate handling and rejection of a mismatched signature. A filtered dashboard kept unrelated application releases out of its markers. 25 unit and 11 live integration checks passed. Compiled Chromium recorded a simulated release, triggered inventory degradation, showed the possible regression and opened its telemetry.
 - Next task is human-approved Demo Lab remediation with immutable binding, worker retry verification and a read-only incident replay.
 
+## Resolve milestone · 9 December 2026
+
+- Change was pushed as `eb0101c`. Resolve adds a demo-only proposal, preflight, administrator approval, bounded worker execution and persistence verification. The action emits exactly 32 healthy simulated requests and leaves both the original fault evidence and the human resolution decision intact.
+- 27 unit and 12 live integration checks passed. Tests rejected expired and modified approvals at the decision boundary, denied engineer and foreign-workspace approval, verified cancellation and avoided duplicate successful execution. Compiled Chromium completed proposal, approval, persisted recovery and audit verification in the main demo.
+- Next task is Replay. Reconstruct from recorded lifecycle states, scoped request observations, deployments and remediation history. Run the full release matrix after wiring the replay cursor.
+
 ## Release verification checkpoint · 8 December 2026
 
 - Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.

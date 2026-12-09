@@ -12,6 +12,7 @@ import {
   Investigations,
   Objectives,
   Orgs,
+  Remediations,
 } from "../../api/src/db.js";
 import { investigate } from "../../api/src/agent.js";
 import { tickDemo } from "../../api/src/demo.js";
@@ -28,6 +29,12 @@ import {
 } from "../../api/src/runtime.js";
 import { enqueueReport, generateReport } from "../../api/src/reports.js";
 import { checkReliability } from "../../api/src/reliability.js";
+import {
+  executeRemediation,
+  failRemediation,
+  reconcileRemediations,
+  verifyRemediation,
+} from "../../api/src/remediations.js";
 import { storeTelemetry } from "../../api/src/telemetry.js";
 
 await connectDb();
@@ -50,6 +57,12 @@ const worker = new Worker(
           alertsEnabled: true,
         }),
       );
+      const recoveryWorkspaces = new Set(
+        await Remediations.distinct("orgId", {
+          orgId: { $in: orgs.map((org) => org._id) },
+          active: true,
+        }),
+      );
       for (const org of orgs) {
         const tick = job.id?.split(":").at(-1);
         await queue.add(
@@ -64,6 +77,15 @@ const worker = new Worker(
             {
               jobId: "reliability-" + org._id + "-" + tick,
               priority: 10,
+            },
+          );
+        if (recoveryWorkspaces.has(org._id))
+          await queue.add(
+            "reconcile-remediations",
+            { orgId: org._id },
+            {
+              jobId: "reconcile-remediations-" + org._id + "-" + tick,
+              priority: 5,
             },
           );
         const pending = await Incidents.find({ orgId: org._id, reportState: "pending" })
@@ -98,6 +120,16 @@ const worker = new Worker(
       }
       case "reliability":
         await checkReliability(orgId);
+        break;
+      case "remediate":
+      case "verify-remediation": {
+        const { remediationId } = scope.extend({ remediationId: id }).parse(job.data);
+        if (job.name === "remediate") await executeRemediation(orgId, remediationId);
+        else await verifyRemediation(orgId, remediationId);
+        break;
+      }
+      case "reconcile-remediations":
+        await reconcileRemediations(orgId);
         break;
       case "investigate": {
         const { investigationId } = scope.extend({ investigationId: id }).parse(job.data);
@@ -161,6 +193,11 @@ function recordFailure(job: Job | undefined, error: Error) {
       );
       await broadcast(orgId, "knowledge");
     }
+    if (job.name === "remediate" || job.name === "verify-remediation")
+      await failRemediation(
+        orgId,
+        scope.extend({ remediationId: id }).parse(job.data).remediationId,
+      );
   })().catch(() => logger.warn("Could not record terminal job state"));
 }
 worker.on("failed", recordFailure);
