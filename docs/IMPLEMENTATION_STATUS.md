@@ -21,6 +21,12 @@
 - Lint, typecheck, compiled builds, 21 unit checks, the focused SDK integration check and the Chromium trace workflow passed. [Trace design and demo](TRACING.md)
 - Next task is Impact in the existing Services topology. Use the same registered dependencies, validate graph scope and verify a simulated database failure from the incident.
 
+## Impact milestone · 9 December 2026
+
+- Trace was pushed as `e54349e`. Impact extends the existing Services topology and the incident context sidebar. Its bounded graph source is also used by read-only agent evidence collection.
+- 23 unit and 10 live integration checks passed, including cycles, multiple roots, scoped paths and observed-only two-service trace edges. Chromium identified potential checkout and gateway impact from a simulated inventory database failure and finished the original investigation and resolution workflow. Lint, typecheck and builds passed.
+- Next task is deployment comparison using the existing records and indexed request telemetry. Exercise the manual submission and signed GitHub fixtures, then add Demo Lab remediation and incident replay.
+
 ## Release verification checkpoint · 8 December 2026
 
 - Recovered the original Ollama 2/5 run, all four historical configuration runs, the complete refined hybrid checkpoint and the previously reviewed eight-case evaluation.

@@ -151,6 +151,18 @@ test("the sample SDK sends scoped telemetry with a real OpenTelemetry trace ID",
     expect(recorded.logs).toContainEqual(
       expect.objectContaining({ message: "Simulated inventory request served" }),
     );
+    const impact = await client
+      .get(prefix + "/topology/impact")
+      .query({ serviceId: inventory._id })
+      .set(headers)
+      .expect(200);
+    expect(impact.body.dependents).toEqual([]);
+    expect(impact.body.observed).toContainEqual({
+      caller: "SDK checkout",
+      callee: "SDK inventory",
+      traceId,
+      declared: false,
+    });
     const foreign = (
       await client
         .post("/api/v1/orgs")

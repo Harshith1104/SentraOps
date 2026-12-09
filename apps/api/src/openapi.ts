@@ -130,6 +130,7 @@ for (const [method, path, summary] of [
   ["put", "/reliability/objectives/{objectiveId}", "Publish a new objective revision"],
   ["get", "/traces", "Search recorded service traces"],
   ["get", "/traces/{traceId}", "Reconstruct a scoped trace waterfall"],
+  ["get", "/topology/impact", "Inspect declared dependency paths and observed trace relationships"],
   ["patch", "/investigations/{investigationId}", "Cancel or review an investigation"],
   ["get", "/rules", "Read monitoring rules"],
   ["get", "/knowledge", "List, retrieve, or inspect knowledge documents"],

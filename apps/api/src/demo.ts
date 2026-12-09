@@ -123,9 +123,18 @@ async function initializeDemo(orgId: string) {
     description: "Synthetic checkout and commerce telemetry generated inside this workspace.",
     demo: true,
   });
+  const serviceIds = new Map(sampleServices.map((service) => [service.name, randomUUID()]));
+  const dependencies: Record<string, string[]> = {
+    "api-gateway": ["auth-service", "checkout-api", "product-catalog"],
+    "checkout-api": ["inventory-db", "payments-service"],
+    "product-catalog": ["inventory-db"],
+    "orders-worker": ["inventory-db"],
+  };
   const services = await Services.insertMany(
     sampleServices.map((service) => ({
       ...service,
+      _id: serviceIds.get(service.name),
+      dependencyIds: dependencies[service.name]?.map((name) => serviceIds.get(name)),
       orgId,
       appId: app._id,
       environment: "production",

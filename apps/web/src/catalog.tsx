@@ -526,6 +526,8 @@ export function ServicesPage() {
   const [params, setParams] = useSearchParams();
   const application = params.get("appId") ?? "";
   const record = params.get("record");
+  const impact = params.get("impact") ?? undefined;
+  const incident = params.get("incident") ?? undefined;
   const [filter, setFilter] = useState("");
   const [showForm, setShowForm] = useState(false);
   const [edit, setEdit] = useState<Service>();
@@ -549,6 +551,13 @@ export function ServicesPage() {
     if (id) next.set("record", id);
     else next.delete("record");
     setParams(next, { replace: !id });
+  }
+  function setImpact(id?: string) {
+    const next = new URLSearchParams(params);
+    if (id) next.set("impact", id);
+    else next.delete("impact");
+    if (impact !== id) next.delete("incident");
+    setParams(next);
   }
   return (
     <>
@@ -590,7 +599,13 @@ export function ServicesPage() {
       {services.error && (
         <Problem message={apiError(services.error)} retry={() => void services.refetch()} />
       )}
-      <ServiceTopology services={visible} open={open} />
+      <ServiceTopology
+        services={visible}
+        open={open}
+        impactId={impact}
+        incidentId={incident}
+        setImpact={setImpact}
+      />
       <Panel className="section-gap">
         {services.isLoading ? (
           <Skeleton />

@@ -136,7 +136,11 @@ export const Services = model<
     lastHeartbeat: Date,
     dependencyIds: { type: [String], default: undefined },
   },
-  [[{ orgId: 1, appId: 1, environment: 1, name: 1 }, { unique: true }], [{ orgId: 1, health: 1 }]],
+  [
+    [{ orgId: 1, appId: 1, environment: 1, name: 1 }, { unique: true }],
+    [{ orgId: 1, health: 1 }],
+    [{ orgId: 1, environment: 1, _id: 1 }],
+  ],
 );
 export const Keys = model<
   Tenant & { appId: string; name: string; prefix: string; hash: string; revokedAt?: Date }

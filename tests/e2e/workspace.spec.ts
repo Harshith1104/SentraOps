@@ -126,6 +126,12 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await screenshot(page, "demo-lab-1440");
   await page.getByRole("link", { name: "Open incidents" }).click();
   await page.getByRole("link", { name: "Database connectivity failure inventory-db" }).click();
+  await page.getByRole("link", { name: "Potential blast radius" }).click();
+  const impacted = page.getByRole("region", { name: "Potentially affected dependents" });
+  await expect(impacted).toContainText("api-gateway");
+  await expect(impacted).toContainText("checkout-api → inventory-db");
+  await screenshot(page, "impact-1440");
+  await page.goBack();
   await page.getByRole("button", { name: "Acknowledge" }).click();
   await expect(page.getByText("Incident acknowledged", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Run investigation", exact: true }).click();

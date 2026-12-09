@@ -23,6 +23,7 @@ import {
   type Observation,
 } from "./db.js";
 import { aiRequest, retrieve, toKnowledgeEvidence } from "./knowledge.js";
+import { impactScope } from "./impact.js";
 import { summarize } from "./telemetry.js";
 import {
   audit,
@@ -237,25 +238,31 @@ export async function investigate(orgId: string, investigationId: string) {
         _id: incident.serviceId,
         orgId,
         appId: incident.appId,
+        environment: incident.environment,
       }).lean();
       if (!service) return [];
-      const dependencies = service.dependencyIds?.length
-        ? await Services.find({
-            orgId,
-            environment: incident.environment,
-            _id: { $in: service.dependencyIds.slice(0, 5) },
-          })
-            .select("name health lastHeartbeat")
-            .maxTimeMS(2000)
-            .lean()
-        : [];
-      return [service, ...dependencies].map((entry) => {
+      const { graph } = await impactScope(orgId, [service]);
+      const dependency = new Set(graph.dependencies.reached);
+      const related = [...new Set([...dependency, ...graph.dependents.reached])].map((id) =>
+        graph.services.get(id)!,
+      );
+      const impaired = (entry: (typeof related)[number]) =>
+        ["down", "degraded"].includes(entry.health);
+      const adjacent = [
+        ...related.filter(impaired),
+        ...related.filter((entry) => !impaired(entry)),
+      ].slice(0, 5);
+      return [service, ...adjacent].map((entry) => {
         return {
           id: "service:" + entry._id,
           type: "service" as const,
           title: entry.name,
           content:
-            (entry._id === service._id ? "Affected service. " : "Declared dependency. ") +
+            (entry._id === service._id
+              ? "Affected service. "
+              : dependency.has(entry._id)
+                ? "Reachable declared dependency. "
+                : "Potential dependent from topology. ") +
             "Current health " +
             entry.health +
             ". Last heartbeat: " +
@@ -298,7 +305,14 @@ export async function investigate(orgId: string, investigationId: string) {
       !traceIds.length
         ? []
         : (
-            await Telemetry.find({ ...scope, traceId: { $in: traceIds }, kind: "trace", at })
+            await Telemetry.find({
+              orgId,
+              environment: scope.environment,
+              traceId: { $in: traceIds },
+              kind: "trace",
+              at,
+            })
+              .sort({ at: -1 })
               .limit(4)
               .maxTimeMS(3000)
               .lean()

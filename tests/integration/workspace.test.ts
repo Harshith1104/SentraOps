@@ -331,6 +331,54 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
     expect(audit.body).toHaveLength(1);
     expect(audit.body[0].action).toBe("Service registered");
   });
+  test("uses same-environment declared paths and rejects foreign impact sources", async () => {
+    const create = async (name: string, dependencyIds: string[] = []) =>
+      (
+        await client
+          .post(org("/services"))
+          .set(auth())
+          .send({
+            appId,
+            name,
+            environment: "development",
+            type: "api",
+            dependencyIds,
+          })
+          .expect(201)
+      ).body;
+    const inventory = await create("Simulated impact inventory");
+    const checkout = await create("Simulated impact checkout", [inventory._id]);
+    const gateway = await create("Simulated impact gateway", [checkout._id]);
+    const path = org("/topology/impact");
+    const result = (
+      await client.get(path).query({ serviceId: inventory._id }).set(auth(viewer)).expect(200)
+    ).body;
+    expect(
+      result.dependents.map((row: { path: Array<{ _id: string }> }) =>
+        row.path.map(({ _id }) => _id),
+      ),
+    ).toEqual([
+      [checkout._id, inventory._id],
+      [gateway._id, checkout._id, inventory._id],
+    ]);
+    expect(result.dependents[0].service.incident).toBeUndefined();
+    const mixed = await client
+      .get(path)
+      .query({ serviceId: [inventory._id, serviceId] })
+      .set(auth());
+    expect(mixed.status).toBe(422);
+    await client
+      .get(url + "/orgs/" + foreignOrg + "/topology/impact")
+      .query({ serviceId: inventory._id })
+      .set(auth(viewer))
+      .expect(404);
+    await client
+      .get(path)
+      .query({ serviceId: inventory._id, incidentId: randomUUID() })
+      .set(auth())
+      .expect(404);
+  });
+
   test("indexes and retrieves a versioned runbook, verifies a signed webhook, and completes the incident lifecycle", async () => {
     const keyWord = "canaryverification" + randomUUID().slice(0, 6);
     const docs = await client

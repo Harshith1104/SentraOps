@@ -6,6 +6,12 @@ The waterfall orders spans by start and stable ID, then builds an adjacency list
 
 Trace details are bounded to 250 records and use the tenant, trace ID and time index. The list displays at most 40 grouped traces from the newest 1,200 matching observations. Trace-ID lookup goes directly to the detail. Correlated logs and incident links are scoped and bounded separately.
 
+## Dependency impact
+
+The Services topology can follow declared edges in both directions inside one environment. Breadth-first traversal finds the closest paths, and a topological walk detects cycles in the loaded graph. Traversal takes O(V + E) for services and edges, plus the size of the bounded paths in the response. A separate row records observed caller-to-callee span relationships and links to their source trace. Service health and active incidents are shown alongside potential impact.
+
+For a simulated example, trigger an inventory database timeout in Demo Lab, open the incident and choose **Potential blast radius**. Checkout, catalog and fulfillment show direct paths, and the gateway appears transitively. The AI service-health tool uses the same tenant-scoped graph to prioritize bounded related health evidence. Graph paths cannot establish an observed failure mechanism.
+
 ## Simulated sample
 
 Register two services in the same application and use its ingestion key. The optional sample's checkout listener calls a separate inventory HTTP listener on a private loopback port. It propagates a W3C `traceparent` header and records both spans plus a correlated inventory log. Demo Lab's pre-generated observations are simulated fixture data. Its spans do not represent requests to the standalone sample.

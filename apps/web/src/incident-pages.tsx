@@ -313,6 +313,12 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
                 <Link className="text-link" to={"/observability?serviceId=" + incident.serviceId}>
                   <Activity size={15} /> Service metrics
                 </Link>
+                <Link
+                  className="text-link"
+                  to={"/services?impact=" + incident.serviceId + "&incident=" + incident._id}
+                >
+                  Potential blast radius
+                </Link>
               </div>
             </div>
           </Panel>
