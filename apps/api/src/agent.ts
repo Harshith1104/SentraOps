@@ -122,7 +122,7 @@ export async function investigate(orgId: string, investigationId: string) {
   const authorized = {
     orgId,
     userId: record.requestedBy,
-    role: { $in: ["engineer", "admin", "owner"] },
+    role: { $in: ["engineer", "admin", "owner"] as const },
   };
   const permitted = async () => {
     if (!(await Members.exists(authorized)))

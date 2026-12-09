@@ -28,3 +28,5 @@ Security tests cover access control, tenant and key scope, rotating sessions, au
 | Operational recovery and datastore isolation                                              | Live tests exercised key revocation, refresh replay denial, signed webhook deduplication, viewer and cross-tenant denial, an archived report, and a recovered incident. MongoDB listed the expected tenant-prefixed unique, partial and TTL indexes.                            |
 
 The local review covered application and dependency controls. Public TLS, managed database security, network exposure, container image scans and gateway behavior require a staging environment. [Known issues](KNOWN_ISSUES.md)
+
+The 9 December CI audit reported two MongoDB Node.js driver advisories. The dependency update pins Mongoose 9.13.3 and resolves MongoDB driver 7.9.1. Both advisories are patched from driver 7.8.0. The post-upgrade npm audit reported zero known vulnerabilities. [SRV validation advisory](https://github.com/advisories/GHSA-qmhq-mh7j-xr7c) · [Operation timeout advisory](https://github.com/advisories/GHSA-77w5-j825-v4qm)
