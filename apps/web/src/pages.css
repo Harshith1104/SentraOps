@@ -1,4 +1,49 @@
 @layer components {
+  .demo-walkthrough {
+    margin-block: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-panel);
+    background: var(--panel);
+  }
+  .demo-walkthrough summary {
+    padding: 14px var(--space-panel);
+    cursor: pointer;
+  }
+  .demo-walkthrough summary small {
+    margin-inline-start: 10px;
+    color: var(--muted);
+  }
+  .demo-walkthrough ol {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .demo-walkthrough li {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 12px var(--space-panel);
+    border-top: 1px solid var(--soft-border);
+  }
+  .demo-walkthrough li svg {
+    flex: 0 0 auto;
+    margin-block-start: 2px;
+    color: var(--dim);
+  }
+  .demo-walkthrough li[data-recorded="true"] svg {
+    color: var(--accent);
+  }
+  .demo-walkthrough li small {
+    display: block;
+    color: var(--muted);
+  }
+  .demo-walkthrough li .text-link {
+    display: inline-flex;
+    min-height: 28px;
+    align-items: center;
+  }
   .compact-list {
     border-top: 1px solid var(--soft-border);
   }

@@ -58,6 +58,7 @@ import {
   useToast,
   useWorkspace,
 } from "./ui.js";
+import { DemoWalkthrough } from "./demo-walkthrough.js";
 
 export function Notifications() {
   const { path } = useWorkspace();
@@ -190,13 +191,49 @@ const scenarios: {
   },
 ];
 export function DemoLab() {
+  const { org } = useWorkspace();
+  return <DemoLabView key={org._id} />;
+}
+function savedDemoRun(key: string): DemoScenarioReceipt | undefined {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(key) ?? "null") as DemoScenarioReceipt | null;
+    if (saved && /^[a-f\d]{64}$/.test(saved.jobId) && id.safeParse(saved.serviceId).success)
+      return saved;
+  } catch {
+    return undefined;
+  }
+}
+
+const scenarioIncidentKind: Partial<Record<Scenario, Incident["kind"]>> = {
+  database_timeout: "database",
+  downtime: "unavailable",
+  exceptions: "exceptions",
+  latency: "latency",
+  payment_failure: "error_rate",
+  traffic_spike: "volume",
+};
+
+function incidentForSimulatedRun(
+  items: Incident[] | undefined,
+  queuedAt: string | undefined,
+  scenario: Scenario | undefined,
+) {
+  if (!queuedAt || !scenario) return undefined;
+  const detected = items?.filter((item) => item.detectedAt >= queuedAt);
+  return detected?.find((item) => item.kind === scenarioIncidentKind[scenario]) ?? detected?.[0];
+}
+
+function DemoLabView() {
   const { org, path, select } = useWorkspace();
   const dispatch = useAppDispatch();
   const availability = useRead<{ enabled: boolean }>("/demo/availability", { skip: org.demo });
   const [target, setTarget] = useState("");
   const [active, setActive] = useState<Scenario>();
   const submitting = useRef(false);
-  const [receipt, setReceipt] = useState<DemoScenarioReceipt>();
+  const receiptKey = "sentraops-demo-run-" + org._id;
+  const guideKey = "sentraops-demo-guide-" + org._id;
+  const [receipt, setReceipt] = useState(() => savedDemoRun(receiptKey));
+  const [guideReceipt, setGuideReceipt] = useState(() => savedDemoRun(guideKey));
   const run = useRead<DemoRunStatus>(path("/demo/runs/" + (receipt?.jobId ?? "")), {
     skip: !receipt,
   });
@@ -212,12 +249,30 @@ export function DemoLab() {
     path("/incidents") + queryString({ serviceId: receipt?.serviceId, hours: 1 }),
     { skip: !receipt, pollingInterval: run.data?.state === "stored" ? 10000 : 0 },
   );
-  const detected = nearby.data?.items.find(
-    (item) => run.data && item.detectedAt >= run.data.queuedAt,
+  const detected = incidentForSimulatedRun(
+    nearby.data?.items,
+    run.data?.queuedAt,
+    receipt?.scenario,
   );
   const recovered = nearby.data?.items.find(
     (item) => run.data && item.recoveredAt && item.recoveredAt >= run.data.queuedAt,
   );
+  const guidingLatest = guideReceipt?.jobId === receipt?.jobId;
+  const priorRun = useRead<DemoRunStatus>(path("/demo/runs/" + (guideReceipt?.jobId ?? "")), {
+    skip: !guideReceipt || guidingLatest,
+  });
+  const guideRun = guidingLatest ? run.data : priorRun.data;
+  const priorIncidents = useRead<{ items: Incident[] }>(
+    path("/incidents") + queryString({ serviceId: guideReceipt?.serviceId, hours: 1 }),
+    { skip: !guideReceipt || guidingLatest },
+  );
+  const guideIncident = guidingLatest
+    ? detected
+    : incidentForSimulatedRun(
+        priorIncidents.data?.items,
+        guideRun?.queuedAt,
+        guideReceipt?.scenario,
+      );
   const [write, result] = useWrite();
   const services = useRead<Service[]>(path("/services"), { skip: !org.demo });
   const toast = useToast();
@@ -245,6 +300,13 @@ export function DemoLab() {
         body: { scenario: id, serviceId: target || undefined },
       }).unwrap()) as DemoScenarioReceipt;
       setReceipt(accepted);
+      if (id !== "recovery") setGuideReceipt(accepted);
+      try {
+        sessionStorage.setItem(receiptKey, JSON.stringify(accepted));
+        if (id !== "recovery") sessionStorage.setItem(guideKey, JSON.stringify(accepted));
+      } catch {
+        // The current view still tracks the accepted run when browser storage is unavailable.
+      }
       toast("Simulated telemetry queued");
     } catch (error) {
       setError(apiError(error));
@@ -296,6 +358,13 @@ export function DemoLab() {
             </span>
             <Badge value="demo" text="Isolated" />
           </div>
+          <DemoWalkthrough
+            storedAt={
+              guideRun?.state === "stored" ? (guideRun.observedAt ?? guideRun.queuedAt) : undefined
+            }
+            incident={guideIncident}
+            serviceId={guideReceipt?.serviceId}
+          />
           <div className="toolbar">
             <Select
               label="Demo service"

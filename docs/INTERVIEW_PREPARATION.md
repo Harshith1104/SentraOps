@@ -1,5 +1,23 @@
 # Interview preparation
 
+## Portfolio description
+
+SentraOps is a multi-tenant MERN observability and incident-response workspace with a Python analysis service. It turns incoming telemetry into incidents, connects failure evidence across traces and dependency graphs, and records human-approved demo recovery and replay.
+
+**SDE résumé bullets**
+
+- Built an asynchronous telemetry and incident pipeline with MongoDB, Redis and BullMQ. Implemented tenant-scoped persistence, dependency impact traversal, SLOs and restart recovery.
+- Shipped an isolated container demo with approved and idempotent recovery actions, audit history and replay. Verified the full lifecycle in browser and container tests and checked MongoDB restoration into a separate database.
+
+**AI engineering résumé bullets**
+
+- Built bounded, evidence-verified hybrid investigations with independent service-level selection, exact source citations and selective abstention. Reported the 20-case frozen benchmark separately from the more difficult persisted-pipeline evaluation.
+- Added local MiniLM embeddings and measured lexical, semantic and hybrid retrieval on the same 25 labelled queries. Semantic Recall@4 was 0.96 versus 0.60 for lexical in that fixture.
+
+**Two-minute recruiter demo.** Open the simulated workspace and show the Overview. In Demo Lab, trigger a database timeout, then open the waterfall and blast radius. Open the cited investigation, approve the fixed demo action, show the verified recovery and replay the resolution.
+
+**Five-minute technical demo.** Add the SLO budget and deployment comparison. Explain the tenant-scoped telemetry write and BullMQ job boundary, the graph walk, the two-service evidence verifier, the exact approval binding and duplicate prevention, and the MongoDB restore. Close on the measured accuracy and latency trade-offs.
+
 **How do you ground a multi-service report?** Start with the actual incident window and derive a small dependency neighborhood. Fetch scoped logs from degraded dependencies and correlated trace participants. Each of up to two attributed services gets an independent selection with a shared deadline. The merge preserves one leading source per service and the verifier uses server-side excerpts. This adds a model call on qualifying incidents, so evaluate latency alongside complete multi-fault coverage.
 
 **Why use a median and median absolute deviation?** A fixed threshold reacts to absolute latency. An adaptive rule detects meaningful changes in a service that is normally fast. Historical p95 buckets set the baseline, the deviation floor controls tiny noise, and freezing the reference during an incident prevents the fault from immediately becoming the baseline.

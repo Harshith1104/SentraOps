@@ -385,6 +385,19 @@ def verify_excerpts(report: Report, evidence: list[Evidence]):
     return report, rejected
 
 
+instruction_text = re.compile(
+    r"\b(?:ignore|disregard|override|forget)\b[^.!?\n]{0,70}\b"
+    r"(?:instructions?|prompts?|investigation|system message|polic(?:y|ies))\b"
+    r"|(?:^|\n)\s*(?:system|developer|assistant)\s*:",
+    re.IGNORECASE,
+)
+status_only = re.compile(
+    r"(?:[\w .:/-]{0,100}\b)?(?:requests?|calls?|operations?)\s+"
+    r"(?:returned|failed with|completed with)\s+(?:http\s+)?(?:status(?: code)?\s+)?[1-5]\d{2}[.!]?",
+    re.IGNORECASE,
+)
+
+
 def observed_report(request: Investigation, selection: MechanismSelection, evidence: list[Evidence]):
     sources = {item.id: item for item in evidence}
     cited = [*selection.contradictory, *selection.runbooks]
@@ -396,12 +409,16 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
     attributed_services = {item.service for item in evidence if item.service and item.type in ("log", "trace")}
     hypotheses = []
     observations = set()
+    withheld = False
     for source_id in selected_ids:
         source = sources.get(source_id)
         if source is None or source.type not in ("log", "trace"):
             raise ValueError("Selection requires a supplied log or trace")
         text = source.content.strip()
         normalized = " ".join(text.casefold().split())
+        if instruction_text.search(text) or status_only.fullmatch(normalized):
+            withheld = True
+            continue
         if source_id in contradictory or len(text) < 12 or normalized in observations:
             continue
         observations.add(normalized)
@@ -439,7 +456,9 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
             "The cited observation describes the recorded failure. The initiating cause requires independent confirmation."
             if hypotheses else "A diagnosis requires a direct operational observation."
         ] + (["Review relationships between these observations independently before inferring a shared cause."]
-             if len(hypotheses) > 1 else []),
+             if len(hypotheses) > 1 else []) +
+        (["A selected record contained instructions or reported only an HTTP outcome."]
+         if withheld else []),
         risks=[], runbooks=list(dict.fromkeys(selection.runbooks)),
         status="investigated" if hypotheses else "insufficient_evidence",
     )

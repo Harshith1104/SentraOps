@@ -1,5 +1,13 @@
 # Performance optimization report
 
+## Zero-cost release checkpoint
+
+The compiled Windows loopback harness used four ingest clients, eight dashboard readers and 120 dashboard requests per workload. At 800 and 10,000 observations, idle dashboard p95 was **23.06 ms** and **66.97 ms**. Both runs stored all observations with zero HTTP errors. The preceding release recorded **29.68 ms** and **64.25 ms** idle, and **59.71 ms** at 10,000 during inference. The comparable idle measurements vary slightly within the local workstation envelope. Cold Chromium landing transferred **122,255 encoded JavaScript bytes** in one request, versus **122,198** in the preceding release.
+
+## Expanded adaptive evaluation
+
+Six simulated workloads cover stable noise, sudden spikes, gradual degradation, an accepted workload shift, missing windows, recovery and repeated faults. The fixed threshold found **3/11** labelled fault windows with **0/33** false alerts. Adaptive found **11/11** with **5/33** false alerts, for precision **0.69** versus **1.00**. Both skipped two missing windows. Adaptive detected all six episodes at onset. Fixed detected three with delays of 0, 0 and 30 seconds. Compute p95 was **0.013 ms** fixed and **0.189 ms** adaptive, excluding queue and database work. The normal workload shift illustrates the false-alert trade-off for an opt-in detector. [Harness](../tests/performance/anomaly.ts)
+
 ## Service-scoped release
 
 The compiled loopback runs stored every observation and returned zero errors. Dashboard p95 was 29.68 ms at 800 observations and 64.25 ms at 10,000 with the inference worker idle. The matching 10,000-observation workload reached 59.71 ms p95 during live inference. Each run used 120 dashboard requests, eight readers and four ingest clients. The overlap result establishes concurrent progress. Workstation run-to-run variation can be larger than the observed difference.

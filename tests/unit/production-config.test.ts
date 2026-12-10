@@ -47,13 +47,17 @@ test("rejects an insecure public origin in production", async () => {
 test("accepts independent production secrets and an explicit HTTPS origin", async () => {
   await expect(config()).resolves.toMatchObject({
     isProduction: true,
+    secureSessionCookie: true,
     origins: ["https://ops.example.test"],
   });
 });
 
 test("allows the compiled loopback launcher and requires HTTPS for hosted proxy origins", async () => {
   vi.stubEnv("WEB_ORIGINS", "http://127.0.0.1:5173");
-  await expect(config()).resolves.toMatchObject({ origins: ["http://127.0.0.1:5173"] });
+  await expect(config()).resolves.toMatchObject({
+    origins: ["http://127.0.0.1:5173"],
+    secureSessionCookie: false,
+  });
   vi.resetModules();
   vi.stubEnv("TRUST_PROXY", "true");
   await expect(config()).rejects.toThrow("Set WEB_ORIGINS to exact HTTPS origins");

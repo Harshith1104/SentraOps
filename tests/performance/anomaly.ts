@@ -49,6 +49,92 @@ function verify(detect: (window: ReturnType<typeof samples>) => boolean) {
   };
 }
 
+const workloads = [
+  { name: "steady noisy", levels: [111, 96, 103, 122, 105, 90, 110, 118], faults: [] },
+  {
+    name: "sudden spike then recovery",
+    levels: [100, 100, 550, 720, 101, 103, 100],
+    faults: [2, 3],
+  },
+  {
+    name: "gradual degradation",
+    levels: [116, 143, 158, 176, 212, 286, 338, 506],
+    faults: [3, 4, 5, 6, 7],
+  },
+  { name: "normal workload shift", levels: [100, 108, 138, 174, 179, 184, 177, 182], faults: [] },
+  { name: "missing then recovered", levels: [100, null, 450, null, 106, 99, 110], faults: [2] },
+  {
+    name: "repeated anomalies",
+    levels: [96, 700, 103, 100, 480, 102, 730, 101],
+    faults: [1, 4, 6],
+  },
+];
+
+function expanded(mode: "fixed" | "adaptive") {
+  const times: number[] = [];
+  let hits = 0;
+  let positives = 0;
+  let negatives = 0;
+  let falseAlerts = 0;
+  let missing = 0;
+  const delays: number[] = [];
+  const missedEpisodes: string[] = [];
+  for (const { name, levels, faults } of workloads) {
+    const observed = [...history];
+    const breached: boolean[] = [];
+    let frozenAt: Date | undefined;
+    for (const [index, duration] of levels.entries()) {
+      const start = new Date(anchor.getTime() + (index + 1) * windowMs);
+      const window =
+        duration === null
+          ? []
+          : samples(duration).map((entry, sample) => ({
+              ...entry,
+              durationMs: entry.durationMs + (sample % 13) - 6,
+            }));
+      const before = performance.now();
+      const result =
+        mode === "fixed"
+          ? evaluateRule(rule, window, null)
+          : adaptiveLatency(window, observed, frozenAt ?? start, windowMs, 8, 3.5);
+      times.push(performance.now() - before);
+      breached.push(result.breached);
+      if (result.enough) frozenAt = result.breached ? (frozenAt ?? start) : undefined;
+      observed.push(
+        ...window.map((sample) => ({ ...sample, at: new Date(start.getTime() + 5000) })),
+      );
+      if (duration === null) {
+        missing++;
+      } else if (faults.includes(index)) {
+        positives++;
+        if (result.breached) hits++;
+      } else {
+        negatives++;
+        if (result.breached) falseAlerts++;
+      }
+    }
+    for (const start of faults.filter((index) => !faults.includes(index - 1))) {
+      let next = start;
+      while (faults.includes(next) && !breached[next]) next++;
+      if (faults.includes(next)) delays.push(((next - start) * windowMs) / 1000);
+      else missedEpisodes.push(name);
+    }
+  }
+  times.sort((a, b) => a - b);
+  return {
+    precision: hits / (hits + falseAlerts),
+    recall: hits / positives,
+    hits,
+    positives,
+    negatives,
+    falseAlerts,
+    missing,
+    detectionDelaySeconds: delays,
+    missedEpisodes,
+    computeP95Ms: times[Math.ceil(0.95 * times.length) - 1],
+  };
+}
+
 try {
   console.log(
     JSON.stringify(
@@ -58,6 +144,7 @@ try {
         adaptive: verify(
           (window) => adaptiveLatency(window, history, anchor, windowMs, 8, 3.5).breached,
         ),
+        expanded: { fixed: expanded("fixed"), adaptive: expanded("adaptive") },
       },
       null,
       2,

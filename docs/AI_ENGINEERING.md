@@ -1,5 +1,11 @@
 # AI engineering
 
+## Local semantic retrieval
+
+Pull `all-minilm:22m` in Ollama, then set `LOCAL_EMBEDDING_MODEL=all-minilm:22m` for the native API and worker. Keep cloud features disabled in Ollama for local-only operation. Submit a new version of existing runbooks to build their embeddings. The worker stores vectors with the local model identifier.
+
+`LOCAL_RETRIEVAL_MODE=semantic` prefers the cosine ranking that led the 25-query fixture. The opt-in default `hybrid` fuses lexical and vector ranks. Both modes retain lexical results during model outages. The API considers at most 256 scoped vector chunks and checks document version and service metadata before exposing results. The public demo uses deterministic investigation and lexical indexing. [Matched evaluation](AI_EVALUATION_RESULTS.md) · [Ollama model](https://ollama.com/library/all-minilm)
+
 Sentra Command supports standalone, RAG, agentic and evidence-verified hybrid investigations. An asynchronous AI queue handles inference separately from telemetry and incident detection. The evaluation workspace shows tenant activity and the sanitized synthetic benchmark artifact. [Queue and retrieval implementation](AI_OPTIMIZATION_REPORT.md) · [Evaluation results](AI_EVALUATION_RESULTS.md)
 
 FastAPI provides a model contract around Pydantic-validated inputs and outputs. A report includes the incident summary, affected components, hypotheses, supporting and contradictory records, missing information, recommended actions, limitations, risks, runbooks, and investigation status. The provider adapter requests one bounded JSON result. FastAPI and Express independently validate source IDs before storing a report.

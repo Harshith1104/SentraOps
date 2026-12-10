@@ -2,14 +2,14 @@
 
 ## Current release
 
-- Hybrid analysis reviews up to two attributed services within one deadline. Missing attribution, subtle cascading faults and multiple mechanisms within one service still require broader evaluation. The held-out results use supplied synthetic evidence and a labelled mechanism rubric. [AI evaluation](AI_EVALUATION_RESULTS.md)
-- The adaptive comparison used eight controlled latency windows. Sustained false-alert rates and the effects of workload changes require staging measurements. [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
-- Public HTTPS and hosted integrations require an authorized Linux host, a DNS record and private datastore access. Live semantic retrieval requires a configured Atlas vector index and an embedding provider. [Deployment](DEPLOYMENT.md)
+- Hybrid analysis reviews up to two attributed services within one deadline. The persisted pipeline fixture shows reduced coverage when multiple mechanisms compete in one service or across three services. The separate frozen holdout uses supplied evidence. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- In the expanded synthetic fixture, adaptive detection found all labelled faults and alerted on five normal windows. Production false-alert rates require staging measurements. [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
+- Public HTTPS awaits an authorized OCI VM and a DNS hostname. Local MiniLM retrieval has been measured. Managed Atlas vector execution requires account access. [Deployment](DEPLOYMENT.md)
 
 ## Cloud expansion
 
 - Public deployment, DNS, TLS and hosted providers need authorized infrastructure. CI restored a backup into a separate fixture database and verified a dedicated production-mode demo. Managed backup retention and restore verification remain staging work. [Deployment](DEPLOYMENT.md)
-- Dedicated demo sessions and telemetry expire automatically. Other demo workspace records need an operator retention schedule on the dedicated database.
+- At the cloud expansion checkpoint, TTL covered sessions and telemetry. The current worker also purges explicitly managed guest workspaces. Legacy unmarked workspaces need an operator retention review.
 - Direct OTLP ingestion supports HTTP/JSON traces. Binary protobuf, gRPC, logs and metrics are outside this adapter's scope. [Tracing](TRACING.md)
 - The frozen hybrid passed 15/20 and fully diagnosed two of seven multi-fault cases. Atlas semantic execution and billed provider-cost verification require access. [AI evaluation](AI_EVALUATION_RESULTS.md)
 - Adaptive detection passed controlled latency cases and a real queued telemetry test. Production false-positive rates and sustained mixed-tenant load require staging. [Reliability](RELIABILITY.md)

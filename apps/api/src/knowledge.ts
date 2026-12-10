@@ -4,6 +4,7 @@ import { env } from "../../../packages/config/env.js";
 import { id, type Evidence } from "../../../packages/shared/contracts.js";
 import { Chunks, Documents, Versions } from "./db.js";
 import { requireRole } from "./auth.js";
+import { localEmbeddings, vectorCosine } from "./local-embeddings.js";
 import { audit, broadcast, findOr404, HttpError, parse, queue, redactText } from "./runtime.js";
 
 const investigationFailure = z.object({
@@ -81,6 +82,15 @@ export async function indexDocument(orgId: string, documentId: string, version: 
   }
   const texts = chunkText(doc.text);
   const vectors = process.env.ATLAS_VECTOR_INDEX ? await getEmbeddings(texts) : [];
+  const localVectors: number[][] = [];
+  if (env.LOCAL_EMBEDDING_MODEL && !process.env.ATLAS_VECTOR_INDEX) {
+    for (let start = 0; start < texts.length; start += 16) {
+      const batch = texts.slice(start, start + 16).map((text) => doc.title + "\n" + text);
+      const embedded = await localEmbeddings(batch, 10_000);
+      if (!embedded.length) break;
+      localVectors.push(...embedded);
+    }
+  }
   if (texts.length)
     await Chunks.bulkWrite(
       texts.map((text, ordinal) => ({
@@ -92,6 +102,12 @@ export async function indexDocument(orgId: string, documentId: string, version: 
               text,
               tags: doc.tags,
               ...(vectors[ordinal] ? { embedding: vectors[ordinal] } : {}),
+              ...(localVectors[ordinal]
+                ? {
+                    localEmbedding: localVectors[ordinal],
+                    localEmbeddingModel: env.LOCAL_EMBEDDING_MODEL,
+                  }
+                : {}),
             },
           },
           upsert: true,
@@ -185,24 +201,50 @@ export async function retrieve(
   limit = 8,
   tag?: string,
   scope?: RetrievalScope,
+  strategy: "lexical" | "semantic" | "hybrid" = "hybrid",
 ) {
   const terms = retrievalTerms(query);
   const filter = { orgId, ...(tag ? { tags: tag } : {}) };
   const index = process.env.ATLAS_VECTOR_INDEX;
-  const lexical = terms
-    ? Chunks.find(
-        { ...filter, $text: { $search: terms } },
-        { score: { $meta: "textScore" }, title: 1, text: 1, version: 1, documentId: 1 },
-      )
-        .sort({ score: { $meta: "textScore" } })
-        .limit(40)
-        .maxTimeMS(4000)
-        .lean()
-        .exec()
-    : Promise.resolve([]);
+  const preferSemantic = strategy === "hybrid" && !index && env.LOCAL_RETRIEVAL_MODE === "semantic";
+  const lexical =
+    terms && strategy !== "semantic"
+      ? Chunks.find(
+          { ...filter, $text: { $search: terms } },
+          { score: { $meta: "textScore" }, title: 1, text: 1, version: 1, documentId: 1 },
+        )
+          .sort({ score: { $meta: "textScore" } })
+          .limit(40)
+          .maxTimeMS(4000)
+          .lean()
+          .exec()
+      : Promise.resolve([]);
   async function vectorSearch(): Promise<RetrievalChunk[]> {
-    if (!index) return [];
+    if (strategy === "lexical") return [];
     try {
+      if (!index) {
+        if (!env.LOCAL_EMBEDDING_MODEL) return [];
+        const candidates = await Chunks.find({
+          ...filter,
+          localEmbeddingModel: env.LOCAL_EMBEDDING_MODEL,
+        })
+          .select("_id title text version documentId +localEmbedding")
+          .sort({ createdAt: -1, _id: 1 })
+          .limit(256)
+          .maxTimeMS(1500)
+          .lean();
+        if (!candidates.length) return [];
+        const [queryVector] = await localEmbeddings([query.slice(0, 1000)], 2500);
+        if (!queryVector) return [];
+        return candidates
+          .map(({ _id, title, text, version, documentId, localEmbedding }) => ({
+            chunk: { _id, title, text, version, documentId },
+            score: vectorCosine(queryVector, localEmbedding ?? []),
+          }))
+          .filter(({ score }) => Number.isFinite(score))
+          .sort((a, b) => b.score - a.score)
+          .map(({ chunk }) => chunk);
+      }
       const [queryVector] = await getEmbeddings([query.slice(0, 1000)]);
       return await Chunks.aggregate<RetrievalChunk>([
         {
@@ -225,7 +267,8 @@ export async function retrieve(
   const candidateIds = [
     ...new Set([...lexicalCandidates, ...vectorCandidates].map((chunk) => chunk.documentId)),
   ];
-  if (!candidateIds.length) return { items: [], mode: "lexical" };
+  if (!candidateIds.length)
+    return { items: [], mode: strategy === "semantic" ? "semantic unavailable" : "lexical" };
   const current = await Documents.find({
     orgId,
     _id: { $in: candidateIds },
@@ -262,12 +305,18 @@ export async function retrieve(
   const vectors = vectorCandidates.filter(
     (chunk) => versions.get(chunk.documentId) === chunk.version,
   );
+  const semanticModel = index ? process.env.EMBEDDING_MODEL : env.LOCAL_EMBEDDING_MODEL;
   const mode = vectors.length
-    ? process.env.EMBEDDING_MODEL
-      ? "hybrid semantic"
-      : "hybrid hashed vector"
-    : "lexical";
-  const results = vectors.length ? fuseSearchResults(ranked, vectors) : ranked;
+    ? (strategy === "semantic" || preferSemantic ? "" : "hybrid ") +
+      (semanticModel ? "semantic" : "hashed vector")
+    : strategy === "semantic"
+      ? "semantic unavailable"
+      : "lexical";
+  const results = vectors.length
+    ? preferSemantic
+      ? vectors
+      : fuseSearchResults(ranked, vectors.slice(0, 40))
+    : ranked;
   const seen = new Set<string>();
   const items = results
     .flatMap((chunk) => {

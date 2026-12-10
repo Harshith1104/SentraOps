@@ -112,6 +112,7 @@ demoRouter.get("/demo/runs/:jobId", async (req, res) => {
             ? "failed"
             : "queued",
     queuedAt: new Date(job.timestamp).toISOString(),
+    observedAt: job.data.events?.[0]?.timestamp,
   };
   res.json(status);
 });

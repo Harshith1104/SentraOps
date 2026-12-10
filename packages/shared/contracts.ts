@@ -150,6 +150,7 @@ export interface DemoScenarioReceipt {
 export interface DemoRunStatus {
   state: "queued" | "processing" | "stored" | "failed";
   queuedAt: string;
+  observedAt?: string;
 }
 export const evidenceType = z.enum([
   "incident",

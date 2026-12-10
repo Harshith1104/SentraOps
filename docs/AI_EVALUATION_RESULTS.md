@@ -1,5 +1,31 @@
 # Investigation evaluation results
 
+## Local retrieval and persisted pipeline · 10 December 2026
+
+The real MongoDB retrieval code ran the same 25 labelled paraphrases in rotated strategy order. The fixture included unrelated records, a superseded version and a foreign workspace. Ollama `all-minilm:22m` supplied 384-dimensional embeddings. No strategy returned foreign or superseded hits.
+
+| Strategy           | Recall@4 | Precision@4 | MRR@4 | p95      |
+| ------------------ | -------- | ----------- | ----- | -------- |
+| Lexical            | 0.60     | 0.15        | 0.490 | 3.68 ms  |
+| Local semantic     | 0.96     | 0.24        | 0.893 | 25.36 ms |
+| Hybrid rank fusion | 0.92     | 0.23        | 0.770 | 20.42 ms |
+
+Warm indexing of 27 chunks took 909 ms. The Node process gained about 26.7 MiB RSS, including its connections and working data. The separate Ollama process is outside that measurement. A preliminary run had four semantic timeouts at a 1.6 s query deadline. The rotated repetition at 2.5 s recorded no unavailable requests. [Retrieval fixture](../tests/ai-evaluation/local-semantic.ts)
+
+The persisted evaluation registered services, ingested telemetry, detected incidents and ran hybrid investigations through the compiled API and dedicated worker. The first run retrieved **9/9** labelled mechanisms and matched **7/9**, with **2/6** strict passes and **6/6** structurally valid citations. It cited a generic cascading symptom and an instruction-bearing log as mechanisms, and missed a mechanism in both the single-service and three-service cases. These six cases are development examples after review. [Persisted pipeline fixture](../tests/ai-evaluation/persisted-pipeline.mjs)
+
+The investigation verifier now withholds instruction-like records and bare HTTP outcomes from mechanism claims. The reviewed six-case replay passed **4/6**, including appropriate abstention on the instruction-bearing fixture. It still matched **7/9** mechanisms from **9/9** retrieved. All six had valid stored citations, with zero unsupported claims under the rubric, provider failures, timeouts or fallbacks. Worker p50 was **4.334 s** and p95 **5.506 s**. The same-service and three-service cases remain partial.
+
+The unchanged frozen 20-case fixture replayed at pipeline `27f94b7fcf45`. It reproduced **20/20**, **10/10** complete multi-fault cases and **5/5** expected abstentions at **3.441 s p95**. This is a regression replay of the previous fixture.
+
+```powershell
+$env:LOCAL_EMBEDDING_MODEL = 'all-minilm:22m'
+npx.cmd tsx tests/ai-evaluation/local-semantic.ts
+# With the compiled Ollama-enabled stack running
+$env:PERSISTED_AI_OUTPUT = '.runtime/persisted-ai-current.json'
+node tests/ai-evaluation/persisted-pipeline.mjs
+```
+
 ## Service-scoped hybrid · 10 December 2026
 
 Both relevant logs fit within the original input budget in the reviewed multi-fault cases. Four failures selected only one of the two mechanisms and one abstained entirely. Independent selection over two attributed service groups preserves supported hypotheses even when the other group abstains.

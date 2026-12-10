@@ -1,5 +1,9 @@
 # Security model
 
+Dedicated guest sessions and workspace records share an explicit expiry. The worker drains expired demo records in bounded batches scoped by workspace and record ID. Regular workspaces and legacy unmarked demos stay outside the selection. The zero-cost profile uses a database-scoped MongoDB application user and authenticated Redis on the private Compose network. [Deployment](DEPLOYMENT.md)
+
+Hosted sessions use Secure, HttpOnly, SameSite cookies. Compiled HTTP loopback sessions keep HttpOnly and SameSite and can refresh in WebKit. That exception requires a loopback bind, proxy trust disabled and exact HTTP loopback origins. [Production configuration tests](../tests/unit/production-config.test.ts)
+
 | Boundary  | Control                                                                                                                                     |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | Account   | Bcrypt with work factor 12, 15-minute HS256 access token, server-side session lookup                                                        |

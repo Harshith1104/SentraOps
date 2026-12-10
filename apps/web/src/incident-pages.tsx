@@ -190,7 +190,18 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
-  const [tab, setTab] = useState<"activity" | "investigation" | "replay">("activity");
+  const [section, setSection] = useSearchParams();
+  const requestedTab = section.get("tab");
+  const tab =
+    requestedTab === "investigation" || requestedTab === "replay" ? requestedTab : "activity";
+  function setTab(next: "activity" | "investigation" | "replay") {
+    setSection((current) => {
+      const updated = new URLSearchParams(current);
+      if (next === "activity") updated.delete("tab");
+      else updated.set("tab", next);
+      return updated;
+    });
+  }
   const [configuration, setConfiguration] = useState("agentic");
   const [resolutionOpen, setResolutionOpen] = useState(false);
   const toast = useToast();

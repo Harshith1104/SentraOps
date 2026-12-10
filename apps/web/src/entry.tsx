@@ -57,6 +57,7 @@ export function Landing({ ready }: { ready: boolean }) {
         </Link>
         <nav aria-label="Site">
           <a href="#workflow">Workflow</a>
+          <a href="https://github.com/Harshith1104/SentraOps">GitHub</a>
           <a href="/api/docs/" target="_blank" rel="noreferrer">
             API docs
           </a>
@@ -90,8 +91,8 @@ export function Landing({ ready }: { ready: boolean }) {
               <em>Resolve.</em>
             </h1>
             <p>
-              Monitor the services you run, investigate incidents with evidence, and manage the
-              response in one workspace.
+              Follow a failing request from telemetry and dependency impact to a cited
+              investigation, an approved recovery, and a replayable incident record.
             </p>
             <div className="actions">
               {signedIn ? (
@@ -137,23 +138,25 @@ export function Landing({ ready }: { ready: boolean }) {
         <section className="landing-workflow" id="workflow" aria-label="Platform workflow">
           <div>
             <ScanLine size={20} />
-            <h2>Observe your services</h2>
-            <p>Bring request metrics, structured logs, heartbeats, and deploy history together.</p>
+            <h2>Observe and detect</h2>
+            <p>
+              See request health, SLO burn, and deployment changes in the same operational window.
+            </p>
           </div>
           <div>
             <BookOpen size={20} />
-            <h2>Inspect the evidence</h2>
+            <h2>Trace and investigate</h2>
             <p>
-              Follow citations to source records and retrieve relevant runbooks during
-              investigation.
+              Follow the failing span, map dependent services, and check diagnoses against cited
+              logs and runbooks.
             </p>
           </div>
           <div>
             <ShieldCheck size={20} />
-            <h2>Own the response</h2>
+            <h2>Approve and replay</h2>
             <p>
-              Assign an engineer, record decisions, and export a postmortem with the incident
-              timeline.
+              Approve a predefined demo recovery, verify healthy requests, and replay the stored
+              decisions and outcomes.
             </p>
           </div>
         </section>

@@ -530,6 +530,8 @@ export const Chunks = model<
     text: string;
     tags: string[];
     embedding?: number[];
+    localEmbedding?: number[];
+    localEmbeddingModel?: string;
   }
 >(
   "KnowledgeChunk",
@@ -542,10 +544,16 @@ export const Chunks = model<
     text: String,
     tags: [String],
     embedding: [Number],
+    localEmbedding: { type: [Number], default: undefined, select: false },
+    localEmbeddingModel: String,
   },
   [
     [{ orgId: 1, title: "text", text: "text" }, { weights: { title: 4, text: 1 } }],
     [{ orgId: 1, documentId: 1, version: 1, ordinal: 1 }, { unique: true }],
+    [
+      { orgId: 1, localEmbeddingModel: 1, createdAt: -1 },
+      { partialFilterExpression: { localEmbeddingModel: { $exists: true } } },
+    ],
   ],
 );
 export const Deployments = model<

@@ -14,7 +14,7 @@ import {
   type Role,
   type UserProfile,
 } from "../../../packages/shared/contracts.js";
-import { env, isProduction, origins } from "../../../packages/config/env.js";
+import { env, origins, secureSessionCookie } from "../../../packages/config/env.js";
 import { Members, Orgs, Resets, Sessions, Users } from "./db.js";
 import { HttpError, findOr404, hash, parse, secret } from "./runtime.js";
 import nodemailer from "nodemailer";
@@ -47,7 +47,7 @@ const sessionLimit = rateLimit({
 const cookieName = "sentraops_refresh";
 const cookieConfig = {
   httpOnly: true,
-  secure: isProduction,
+  secure: secureSessionCookie,
   sameSite: "lax" as const,
   path: "/api/v1/auth",
 };

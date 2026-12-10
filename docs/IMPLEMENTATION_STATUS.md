@@ -3,8 +3,12 @@
 ## Zero-cost rollout · 10 December 2026
 
 - Recovered the clean `7443a22` release and its 90-test baseline. The current Oracle Always Free A1 allowance supports a single 2-OCPU, 12-GB ARM64 demo VM. No authorized OCI account or VM was available. [Deployment and signup](DEPLOYMENT.md)
-- Added a standalone Compose profile with private authenticated data services, bounded logs and memory, deterministic AI, host-side HTTPS configuration and retained backups. Local Compose validation passed. ARM64 execution, two-guest isolation and isolated backup restore run in GitHub Actions.
-- Marked dedicated guests for bounded tenant cleanup after their one-hour session and a ten-minute drain. The live MongoDB regression drained 1,201 observations across two passes and preserved unrelated workspaces. Next verification is the ARM job, followed by local semantic retrieval measurement and the persisted demo walkthrough.
+- Added a single-VM Compose profile with private authenticated data services, bounded logs and memory, deterministic AI, host-side HTTPS configuration and retained backups. ARM64 image builds, concurrent guest isolation, boot health, backup restoration and restart persistence passed alongside the original CI jobs. [Infrastructure CI](https://github.com/Harshith1104/SentraOps/actions/runs/48598443055)
+- The live MongoDB regression drained 1,201 expired demo observations across bounded passes and preserved unrelated workspaces.
+- Verified MiniLM on 25 matched queries. Local semantic Recall@4 was 0.96 and MRR@4 was 0.893. The compiled six-case pipeline replay passed 4/6, found 7/9 labelled mechanisms and retained the frozen 20/20 regression. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- Verified the saved guide, approval and replay on Chromium, Firefox and WebKit. Axe found zero violations across 12 views. Compiled loopback p95 was 23.06 ms at 800 observations and 66.97 ms at 10,000, with no HTTP errors. [Delivery](FINAL_DELIVERY_REPORT.md)
+- Final local gate passed 94 tests, deterministic 5/5, lint, formatting, type checking, builds and dependency audits.
+- Next public rollout step is operator-authorized OCI Free Tier provisioning and DNS. The demo's HTTPS acceptance and sustained workload measurement remain staging checks. [Deployment](DEPLOYMENT.md)
 
 ## Service-scoped release · 10 December 2026
 

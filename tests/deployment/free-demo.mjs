@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 
 const endpoint = "http://127.0.0.1:15173/api/v1";
 const request = (path, token, method = "GET", body) =>
@@ -43,4 +44,23 @@ assert.match(
   compose("exec", "-T", "redis", "sh", "-ec", "unset REDISCLI_AUTH; redis-cli ping"),
   /NOAUTH/,
 );
-console.log("Two isolated public demo sessions, secure cookies and private data ports verified.");
+function fillQuota(namespace, subject, limit) {
+  const suffix = createHash("sha256").update(subject).digest("hex");
+  const key = `sentraops-free-demo:quota:${namespace}:${suffix}`;
+  assert.equal(
+    compose("exec", "-T", "redis", "redis-cli", "SET", key, String(limit), "EX", "60"),
+    "OK",
+  );
+}
+fillQuota("public-demo", "global", 60);
+assert.equal((await request("/demo/session", null, "POST")).status, 429);
+fillQuota("demo-scenario", first.orgId, 12);
+assert.equal(
+  (
+    await request(`/orgs/${first.orgId}/demo/scenario`, first.token, "POST", {
+      scenario: "downtime",
+    })
+  ).status,
+  429,
+);
+console.log("Isolated guests, quotas, secure cookies and private data ports verified.");

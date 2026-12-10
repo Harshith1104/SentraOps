@@ -142,6 +142,11 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(page.getByText("Simulated telemetry queued")).toBeVisible();
   await expect(page.getByText(/Simulated observations stored/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Open detected incident" })).toBeVisible();
+  await page.getByText("Guided incident walkthrough", { exact: true }).click();
+  const walkthrough = page.locator("details.demo-walkthrough");
+  await expect(walkthrough.getByRole("link", { name: "Open waterfall" })).toBeVisible();
+  await expect(walkthrough.getByRole("link", { name: "Open topology" })).toBeVisible();
+  await expect(walkthrough.getByRole("link", { name: "Open replay" })).toHaveCount(0);
   await screenshot(page, "demo-lab-1440");
   await primaryNav.getByRole("link", { name: "Deployments", exact: true }).click();
   await page.getByRole("link", { name: "simulated-inventory-release", exact: true }).click();
@@ -237,6 +242,7 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await page.getByRole("button", { name: "Send healthy samples" }).click();
   await expect(page.getByText("Simulated telemetry queued")).toBeVisible();
   await page.goto(incidentUrl);
+  await page.getByRole("button", { name: "Activity", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Incident timeline" })).toBeVisible();
   await page.getByLabel("Add a comment").fill("Confirmed timeouts in the simulated environment.");
   await page.getByRole("button", { name: "Post comment" }).click();
@@ -278,6 +284,13 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await screenshot(page, "replay-light-390");
   await page.getByRole("button", { name: "Switch to dark mode" }).click();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await primaryNav.getByRole("link", { name: "Demo Lab", exact: true }).click();
+  await page.getByText("Guided incident walkthrough", { exact: true }).click();
+  await expect(walkthrough).toContainText("32 healthy requests verified");
+  await expect(walkthrough).toContainText("Resolution recorded");
+  await screenshot(page, "guided-demo-1440");
+  await walkthrough.getByRole("link", { name: "Open replay" }).click();
+  await expect(page.getByRole("slider", { name: "Replay position" })).toBeVisible();
   await page.getByRole("link", { name: "Analytics", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Resolution history" })).toBeVisible();
   await expect(

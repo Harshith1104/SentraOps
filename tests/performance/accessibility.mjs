@@ -57,6 +57,9 @@ try {
   await audit("Light trace waterfall");
   await nav.getByRole("link", { name: "Demo Lab", exact: true }).click();
   await page.getByRole("button", { name: "Trigger database timeout" }).click();
+  await page.getByText("Guided incident walkthrough", { exact: true }).click();
+  await page.getByRole("link", { name: "Open waterfall", exact: true }).waitFor();
+  await audit("Light guided incident walkthrough");
   await page.getByRole("link", { name: "Open detected incident" }).click();
   await page.getByRole("button", { name: "Replay", exact: true }).click();
   await page.getByRole("slider", { name: "Replay position" }).waitFor();
