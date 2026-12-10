@@ -1,5 +1,11 @@
 # Known issues and release boundaries
 
+## Current release
+
+- Hybrid analysis reviews up to two attributed services within one deadline. Missing attribution, subtle cascading faults and multiple mechanisms within one service still require broader evaluation. The held-out results use supplied synthetic evidence and a labelled mechanism rubric. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- The adaptive comparison used eight controlled latency windows. Sustained false-alert rates and the effects of workload changes require staging measurements. [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
+- Public HTTPS and hosted integrations require an authorized Linux host, a DNS record and private datastore access. Live semantic retrieval requires a configured Atlas vector index and an embedding provider. [Deployment](DEPLOYMENT.md)
+
 ## Cloud expansion
 
 - Public deployment, DNS, TLS and hosted providers need authorized infrastructure. CI restored a backup into a separate fixture database and verified a dedicated production-mode demo. Managed backup retention and restore verification remain staging work. [Deployment](DEPLOYMENT.md)

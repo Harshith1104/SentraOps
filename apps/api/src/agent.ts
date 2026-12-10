@@ -318,6 +318,8 @@ export async function investigate(orgId: string, investigationId: string, attemp
             incident.serviceName,
           ].join(" "),
           4,
+          undefined,
+          { service: incident.serviceName, environment: incident.environment },
         )
       ).items.map(toKnowledgeEvidence),
     search_similar_incidents: async () =>

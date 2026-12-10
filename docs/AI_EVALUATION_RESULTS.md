@@ -1,5 +1,25 @@
 # Investigation evaluation results
 
+## Service-scoped hybrid · 10 December 2026
+
+Both relevant logs fit within the original input budget in the reviewed multi-fault cases. Four failures selected only one of the two mechanisms and one abstained entirely. Independent selection over two attributed service groups preserves supported hypotheses even when the other group abstains.
+
+| Synthetic set                                             | Passes | Mechanisms | Complete and partial multi-fault | Appropriate and incorrect abstentions | p50 / p95        |
+| --------------------------------------------------------- | ------ | ---------- | -------------------------------- | ------------------------------------- | ---------------- |
+| Frozen Python 3.10 regression before service partition    | 15/20  | 16/22      | 2/7 complete, 4 partial          | 5/5 appropriate, 1 incorrect          | 1.632 / 3.210 s  |
+| Same seven multi-fault cases, reviewed development replay | 7/7    | 14/14      | 7/7 complete, 0 partial          | 0 expected, 0 incorrect               | 3.188 / 11.444 s |
+| Fresh service-partition holdout                           | 20/20  | 25/25      | 10/10 complete, 0 partial        | 5/5 appropriate, 0 incorrect          | 1.909 / 3.271 s  |
+
+The fresh Ollama `qwen2.5-coder:7b` run on Python 3.10 used pipeline `b7499012cbe9` and dataset digest `712efc4bcb4f`. Diagnostic coverage was 15/20, with all 15 expected diagnoses passing. All 20 outputs passed citation and structure validation. The rubric found zero unmatched hypotheses, and the run recorded zero provider failures, timeouts or fallbacks. Ollama supplied 11,601 input and 731 output tokens. The seven-case development replay used 5,560 input and 342 output tokens, with all seven citations and structures valid and zero errors, timeouts or fallbacks.
+
+The new sample includes simultaneous failures, cascading symptoms, contradictory records, misleading changes and instructions embedded in untrusted evidence. The fixture supplies explicit operational observations. Live retrieval, ambiguous attribution and production accuracy require separate measurements. Two service groups and a shared deadline bound model work. The latency for the reviewed set shows the cost of the second call.
+
+The matched lexical API run preserved Recall@4 of 1.00, precision@4 of 0.25 and MRR of 0.75 across four labelled queries, with 9.92 ms p95 and zero superseded or foreign results. Earlier lexical ranking on the same queries recorded MRR of 0.625. Service and environment tag matching and reciprocal rank fusion are covered by unit tests. Live Atlas semantic retrieval still requires an authorized index and embedding endpoint.
+
+```powershell
+.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --dataset tests/ai-evaluation/service-partition-heldout.json --output .runtime/partition-fresh-hybrid.json
+```
+
 ## Cloud candidate evaluation · 10 December 2026
 
 The Python 3.10 deadline correction was replayed with identical prompts, provider settings, fixtures and labels at pipeline `016c94b53ae5`. It reproduced 15/20 passes, 16/22 mechanisms, 2/7 complete multi-fault cases and 5/5 expected abstentions. The run retained 20/20 valid citations and output shapes, with 1.632 s p50 and 3.210 s p95. The native checkout investigation separately completed and persisted in 7.437 s. Both cancellation records remained cancelled without a report. The original aggregate remains below under its original fingerprint.

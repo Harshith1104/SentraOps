@@ -1,5 +1,7 @@
 # Deployment
 
+The cloud candidate passed both GitHub jobs, including isolated backup restoration, readiness recovery and the production-mode demo safety checks. Public activation requires an authorized Linux host with Docker Compose, DNS for its HTTPS hostname, and operator access to private MongoDB and Redis. Follow the hosted procedure below once those are available. [Cloud candidate CI](https://github.com/Harshith1104/SentraOps/actions/runs/48537884483)
+
 ## Local Compose
 
 ```sh

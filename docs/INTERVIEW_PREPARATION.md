@@ -1,6 +1,6 @@
 # Interview preparation
 
-**How do you ground a multi-service report?** Start with the actual incident window and derive a small dependency neighborhood. Fetch only scoped logs from degraded dependencies and correlated trace participants. The model selects supplied records, with one follow-up limited to other attributed services. The verifier then uses server-side excerpts. Two of seven frozen multi-fault cases fully passed, so this is an evidence-collection improvement with a measured diagnostic coverage gap.
+**How do you ground a multi-service report?** Start with the actual incident window and derive a small dependency neighborhood. Fetch scoped logs from degraded dependencies and correlated trace participants. Each of up to two attributed services gets an independent selection with a shared deadline. The merge preserves one leading source per service and the verifier uses server-side excerpts. This adds a model call on qualifying incidents, so evaluate latency alongside complete multi-fault coverage.
 
 **Why use a median and median absolute deviation?** A fixed threshold reacts to absolute latency. An adaptive rule detects meaningful changes in a service that is normally fast. Historical p95 buckets set the baseline, the deviation floor controls tiny noise, and freezing the reference during an incident prevents the fault from immediately becoming the baseline.
 

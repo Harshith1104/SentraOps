@@ -114,35 +114,53 @@ hybrid_instructions = (
 
 
 async def select_hybrid(mode: str, request: Investigation):
-    selection, usage, supplied = await provider_request(
-        mode, MechanismSelection, request.model_dump(), hybrid_instructions,
-    )
-    by_id = {item.id: item for item in request.evidence if item.id in supplied}
-    primary = by_id.get(selection.source)
-    if not primary or not primary.service or selection.additional or primary.id in selection.contradictory:
-        return selection, usage, supplied
-    neighboring = [
-        item for item in by_id.values()
-        if item.type in ("log", "trace") and item.service and item.service != primary.service
-        and item.id not in selection.contradictory
-    ][:12]
-    if not neighboring:
-        return selection, usage, supplied
-    services = {item.service for item in neighboring}
-    followup = request.model_copy(update={
-        "evidence": neighboring,
-        **({"service": neighboring[0].service[:100]} if len(services) == 1 else {}),
-    })
-    secondary, second_usage, second_supplied = await provider_request(
-        mode, MechanismSelection, followup.model_dump(), hybrid_instructions +
-        " Look only at these other service observations. Selection does not prove a shared cause.",
-    )
-    additional = [
-        item for item in [secondary.source, *secondary.additional]
-        if item in second_supplied and item not in secondary.contradictory
+    groups: dict[str, list[Evidence]] = {}
+    for item in request.evidence:
+        if item.service and item.type in ("log", "trace"):
+            groups.setdefault(item.service, []).append(item)
+    if len(groups) < 2:
+        return await provider_request(mode, MechanismSelection, request.model_dump(), hybrid_instructions)
+
+    names = sorted(groups, key=lambda name: name != request.service)[:2]
+    context = [item for item in request.evidence if item.type in ("incident", "runbook")][:6]
+    selections = []
+    usages = []
+    supplied = set()
+    for name in names:
+        scope = request.model_copy(update={
+            "title": ("Recorded operational changes in " + name)[:200],
+            "service": name[:100],
+            "evidence": [*groups[name][:12], *context],
+        })
+        selection, usage, scope_ids = await provider_request(
+            mode, MechanismSelection, scope.model_dump(), hybrid_instructions +
+            " Review this service's recorded behavior independently. Select a direct observation of its local "
+            "failure mechanism even when its relationship to failures in other services is unknown. "
+            "An error count or a slow or failed request without a local mechanism is insufficient.",
+        )
+        selections.append(selection)
+        usages.append(usage)
+        supplied.update(scope_ids)
+
+    candidates = [
+        [source for source in [selection.source, *selection.additional]
+         if source is not None and source not in selection.contradictory]
+        for selection in selections
     ]
-    usage = {key: usage[key] + second_usage[key] for key in usage.keys() & second_usage.keys()}
-    return selection.model_copy(update={"additional": list(dict.fromkeys(additional))[:2]}), usage, supplied
+    contradictions = list(dict.fromkeys(source for selection in selections for source in selection.contradictory))
+    books = list(dict.fromkeys(source for selection in selections for source in selection.runbooks))
+    # Keep one leading candidate per service before any supplemental selections.
+    chosen = list(dict.fromkeys(
+        [items[0] for items in candidates if items] + [source for items in candidates for source in items[1:]]
+    ))
+    merged = MechanismSelection(
+        source=chosen[0] if chosen else None,
+        additional=chosen[1:3],
+        contradictory=contradictions[:5],
+        runbooks=books[:3],
+    )
+    measured = {key: sum(record[key] for record in usages) for key in usages[0] if all(key in record for record in usages)}
+    return merged, measured, supplied
 
 
 class Embed(Strict):
@@ -392,18 +410,26 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
             title="Observed failure mechanism",
             explanation=text[:850],
             supporting=[source.id],
-            contradictory=list(dict.fromkeys(item for item in selection.contradictory if item not in selected_ids))
-            if len(selected_ids) == 1 else [],
+            contradictory=list(dict.fromkeys(
+                item for item in selection.contradictory if item not in selected_ids and
+                (len(selected_ids) == 1 or (source.service and sources[item].service == source.service))
+            )),
             supportQuotes={source.id: quote},
         ))
+    observed_services = [sources[item.supporting[0]].service for item in hypotheses]
+    open_services = list(dict.fromkeys(
+        item.service for item in evidence
+        if item.service and item.type in ("log", "trace") and item.service not in observed_services
+    ))
     return Report(
         summary="The live model selected direct operational observations for review." if hypotheses
         else "The available evidence did not establish an observable failure mechanism.",
-        affectedComponents=list(dict.fromkeys([request.service, *[
-            sources[hypothesis.supporting[0]].service
-            for hypothesis in hypotheses if sources[hypothesis.supporting[0]].service
-        ]])), hypotheses=hypotheses,
-        missingInformation=["Independent confirmation of the initiating cause."],
+        affectedComponents=list(dict.fromkeys([request.service, *filter(None, observed_services)])),
+        hypotheses=hypotheses,
+        missingInformation=["Independent confirmation of the initiating cause."] + (
+            ["No supported mechanism was selected for " + ", ".join(open_services[:3]) + "."]
+            if hypotheses and open_services else []
+        ),
         recommendedActions=["Compare the cited observation with affected dependency telemetry before choosing a remediation."],
         limitations=[
             "The model marked the same observation as supporting and contradictory. Review independent records before assigning a cause."

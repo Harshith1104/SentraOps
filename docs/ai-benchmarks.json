@@ -1,12 +1,66 @@
 [
   {
+    "id": "service-partition-heldout",
+    "date": "2026-12-10",
+    "dataset": "Fresh synthetic service-partition holdout",
+    "configuration": "Service-scoped evidence-verified hybrid",
+    "provider": "ollama",
+    "model": "qwen2.5-coder:7b",
+    "status": "complete",
+    "attempted": 20,
+    "cases": 20,
+    "passed": 20,
+    "answered": 15,
+    "abstained": 5,
+    "validCitations": 20,
+    "failed": 0,
+    "p95Ms": 3270.881,
+    "recallAt4": null,
+    "mrr": null,
+    "diagnosticBreakdown": {
+      "mechanismsMatched": 25,
+      "mechanismsExpected": 25,
+      "multiFaultComplete": 10,
+      "multiFaultCases": 10,
+      "multiFaultPartial": 0,
+      "incorrectAbstentions": 0
+    }
+  },
+  {
+    "id": "service-partition-development",
+    "date": "2026-12-10",
+    "dataset": "Reviewed multi-fault development replay",
+    "configuration": "Service-scoped evidence-verified hybrid",
+    "provider": "ollama",
+    "model": "qwen2.5-coder:7b",
+    "status": "complete",
+    "attempted": 7,
+    "cases": 7,
+    "passed": 7,
+    "answered": 7,
+    "abstained": 0,
+    "validCitations": 7,
+    "failed": 0,
+    "p95Ms": 11443.673,
+    "recallAt4": null,
+    "mrr": null,
+    "diagnosticBreakdown": {
+      "mechanismsMatched": 14,
+      "mechanismsExpected": 14,
+      "multiFaultComplete": 7,
+      "multiFaultCases": 7,
+      "multiFaultPartial": 0,
+      "incorrectAbstentions": 0
+    }
+  },
+  {
     "id": "cloud-final-hybrid",
     "date": "2026-12-10",
     "dataset": "Frozen synthetic release set with multi-fault and abstention cases",
     "configuration": "Evidence-verified hybrid with scoped follow-up",
     "provider": "ollama",
     "model": "qwen2.5-coder:7b",
-    "status": "complete",
+    "status": "historical",
     "attempted": 20,
     "cases": 20,
     "passed": 15,
@@ -16,7 +70,15 @@
     "failed": 0,
     "p95Ms": 3527.518,
     "recallAt4": null,
-    "mrr": null
+    "mrr": null,
+    "diagnosticBreakdown": {
+      "mechanismsMatched": 16,
+      "mechanismsExpected": 22,
+      "multiFaultComplete": 2,
+      "multiFaultCases": 7,
+      "multiFaultPartial": 4,
+      "incorrectAbstentions": 1
+    }
   },
   {
     "id": "handover-fresh-hybrid",

@@ -87,6 +87,10 @@ def summarize(rows):
         "matchedMechanisms": sum(row.get("matchedMechanisms", 0) for row in rows),
         "multiFaultCases": sum(row["expectedMechanisms"] > 1 for row in rows),
         "multiFaultPassed": sum(row["expectedMechanisms"] > 1 and bool(row.get("passed")) for row in rows),
+        "partialMultiFault": sum(
+            row["expectedMechanisms"] > 1 and 0 < row.get("matchedMechanisms", 0) < row["expectedMechanisms"]
+            for row in rows
+        ),
         "unmatchedHypotheses": sum(row.get("unmatchedHypotheses", 0) for row in rows),
         "abstentionCases": len(rows) - len(positive),
         "appropriateAbstentions": sum(bool(row.get("abstained")) and not row["expectsMechanism"] for row in rows),

@@ -154,6 +154,16 @@ type RetrievalChunk = {
   title: string;
   text: string;
 };
+type RetrievalScope = { service: string; environment: string };
+
+export function matchesKnowledgeScope(tags: string[], scope: RetrievalScope) {
+  const normalized = tags.map((tag) => tag.trim().toLowerCase());
+  return (["service", "environment"] as const).every((dimension) => {
+    const prefix = dimension + ":";
+    const scoped = normalized.filter((tag) => tag.startsWith(prefix));
+    return !scoped.length || scoped.includes(prefix + scope[dimension].trim().toLowerCase());
+  });
+}
 
 export function fuseSearchResults<T extends { _id: string }>(lexical: T[], vector: T[]) {
   const ranked = new Map<string, { item: T; score: number }>();
@@ -169,7 +179,13 @@ export function fuseSearchResults<T extends { _id: string }>(lexical: T[], vecto
   return [...ranked.values()].sort((a, b) => b.score - a.score).map(({ item }) => item);
 }
 
-export async function retrieve(orgId: string, query: string, limit = 8, tag?: string) {
+export async function retrieve(
+  orgId: string,
+  query: string,
+  limit = 8,
+  tag?: string,
+  scope?: RetrievalScope,
+) {
   const terms = retrievalTerms(query);
   const filter = { orgId, ...(tag ? { tags: tag } : {}) };
   const index = process.env.ATLAS_VECTOR_INDEX;
@@ -215,9 +231,13 @@ export async function retrieve(orgId: string, query: string, limit = 8, tag?: st
     _id: { $in: candidateIds },
     state: "ready",
   })
-    .select("version")
+    .select(scope ? "version tags" : "version")
     .lean();
-  const versions = new Map(current.map((doc) => [doc._id, doc.version]));
+  const versions = new Map(
+    current
+      .filter((doc) => !scope || matchesKnowledgeScope(doc.tags ?? [], scope))
+      .map((doc) => [doc._id, doc.version]),
+  );
   const queryTerms = terms ? terms.split(" ") : [];
   const queryPhrases = queryTerms.slice(1).map((term, index) => queryTerms[index] + " " + term);
   const termWeights = queryTerms.map((term) => (/[_\d]/.test(term) ? 2 : 1));

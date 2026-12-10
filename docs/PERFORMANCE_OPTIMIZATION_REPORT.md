@@ -1,5 +1,17 @@
 # Performance optimization report
 
+## Service-scoped release
+
+The compiled loopback runs stored every observation and returned zero errors. Dashboard p95 was 29.68 ms at 800 observations and 64.25 ms at 10,000 with the inference worker idle. The matching 10,000-observation workload reached 59.71 ms p95 during live inference. Each run used 120 dashboard requests, eight readers and four ingest clients. The overlap result establishes concurrent progress. Workstation run-to-run variation can be larger than the observed difference.
+
+The compiled checkout completed in 8.255 s on Ollama. During this run a separate simulated incident was detected in 346 ms while inference was active. The fresh held-out hybrid sample measured 3.271 s p95, and the reviewed two-service sample measured 11.444 s p95. The cold Chromium landing transferred 122,198 encoded JavaScript bytes in one request.
+
+The matched adaptive comparison used 120 requests per 30-second window, a fixed history of nine windows and identical labels for both detectors. Across eight simulated windows, fixed versus adaptive precision was 1.00 versus 1.00, recall was 0.33 versus 1.00, and false alerts were zero for both. The first fault was detected after 60 seconds by the fixed threshold and in its first labelled window by the adaptive detector. Compute p95 was 0.0151 ms and 0.0563 ms, excluding database and queue time. These controlled results depend on the chosen workload and require validation under variable production traffic.
+
+```powershell
+npx.cmd tsx tests/performance/anomaly.ts
+```
+
 ## Cloud candidate
 
 The compiled Windows/WSL loopback run used the same 120 dashboard requests, eight readers and four ingest clients per workload. At 800 observations dashboard p50/p95/p99 were 18.05/23.52/26.01 ms. At 10,000 they were 46.83/59.64/59.89 ms. All observations were stored with zero HTTP errors. The prior handover run measured 24.05 ms and 54.29 ms p95 respectively. Local variation remains visible and no dashboard query or cache change was justified. Direct OTLP is a separate entry point. The existing request and dashboard workload did not require a repeat of the prior 100,000-observation benchmark.

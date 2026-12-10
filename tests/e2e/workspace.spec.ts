@@ -318,10 +318,19 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await operations.scrollIntoViewIfNeeded();
   await screenshot(page, "ai-operations-1440");
   const benchmarks = page.getByRole("region", { name: "Synthetic evaluation benchmarks" });
+  const servicePartition = benchmarks
+    .getByRole("row")
+    .filter({ hasText: "Fresh synthetic service-partition holdout" });
+  await expect(servicePartition).toContainText("10/10 complete multi-fault");
+  await expect(servicePartition).toContainText("25/25 mechanisms");
+  await expect(servicePartition).toContainText("0 incorrect");
   const heldOut = benchmarks.getByRole("row").filter({ hasText: "release sample (8 cases)" });
   await expect(heldOut).toContainText("qwen2.5-coder:7b");
   await expect(heldOut).toContainText("8/8 attempts");
   await expect(heldOut.getByRole("cell").nth(3)).toHaveText("7/8");
+  if (capture) {
+    await servicePartition.evaluate((row) => row.scrollIntoView({ block: "center" }));
+  }
   await screenshot(page, "ai-evaluation-1440");
 });
 test("opens scoped service search and inspects an unhealthy service's logs by keyboard", async ({

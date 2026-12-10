@@ -309,7 +309,8 @@ def test_mixed_hybrid_selection_withholds_a_conflicted_source_but_keeps_independ
     assert report.hypotheses[0].contradictory == []
 
 
-def test_hybrid_limits_followup_to_other_attributed_operational_sources(monkeypatch):
+@pytest.mark.parametrize("first_abstains", [False, True])
+def test_hybrid_isolates_service_sources_and_can_keep_a_partial_diagnosis(monkeypatch, first_abstains):
     from main import MechanismSelection
 
     checkout = reference("log:checkout", "log", "Client negotiations exhausted the connection retry window.")
@@ -322,7 +323,8 @@ def test_hybrid_limits_followup_to_other_attributed_operational_sources(monkeypa
     async def select(_mode, _schema, payload, _instructions):
         ids = [item["id"] for item in payload["evidence"]]
         calls.append(ids)
-        return MechanismSelection(source=ids[0], contradictory=[], runbooks=[]), {
+        primary = None if first_abstains and len(calls) == 1 else ids[0]
+        return MechanismSelection(source=primary, contradictory=[], runbooks=[]), {
             "inputTokens": 10, "outputTokens": 3,
         }, set(ids)
 
@@ -335,10 +337,13 @@ def test_hybrid_limits_followup_to_other_attributed_operational_sources(monkeypa
         "evidence": [row.model_dump() for row in [checkout, warehouse, runbook]],
     })
     assert response.status_code == 200
-    assert calls == [[checkout.id, warehouse.id, runbook.id], [warehouse.id]]
+    assert calls == [[checkout.id, runbook.id], [warehouse.id, runbook.id]]
     output = response.json()
     assert output["inputTokens"] == 20 and output["outputTokens"] == 6
-    assert [item["supporting"] for item in output["report"]["hypotheses"]] == [[checkout.id], [warehouse.id]]
+    expected = [[warehouse.id]] if first_abstains else [[checkout.id], [warehouse.id]]
+    assert [item["supporting"] for item in output["report"]["hypotheses"]] == expected
+    if first_abstains:
+        assert "No supported mechanism was selected for checkout." in output["report"]["missingInformation"]
 
 
 def test_hybrid_deadline_includes_the_followup_call(monkeypatch):
@@ -368,7 +373,7 @@ def test_hybrid_deadline_includes_the_followup_call(monkeypatch):
         "service": "producer", "title": "Concurrent failures", "kind": "error_rate",
         "configuration": "hybrid", "evidence": [item.model_dump() for item in [left, right]],
     })
-    assert calls == [[left.id, right.id], [right.id]]
+    assert calls == [[left.id], [right.id]]
     assert cleaned_up == [True]
     assert result.status_code == 502
     assert result.json()["detail"]["code"] == "provider_timeout"

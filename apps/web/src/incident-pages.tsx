@@ -1025,9 +1025,28 @@ function EvaluationBenchmarks() {
                         : row.passed + "/" + row.attempted
                       : "Recall@4 " + row.recallAt4.toFixed(2)}
                     {row.mrr !== null && <small>MRR {row.mrr.toFixed(2)}</small>}
+                    {row.diagnosticBreakdown && (
+                      <>
+                        <small>
+                          {row.diagnosticBreakdown.mechanismsMatched}/
+                          {row.diagnosticBreakdown.mechanismsExpected} mechanisms
+                        </small>
+                        <small>
+                          {row.diagnosticBreakdown.multiFaultComplete}/
+                          {row.diagnosticBreakdown.multiFaultCases} complete multi-fault
+                          {" · "}
+                          {row.diagnosticBreakdown.multiFaultPartial} partial
+                        </small>
+                      </>
+                    )}
                   </td>
                   <td>{row.answered === null ? "—" : row.answered + "/" + row.attempted}</td>
-                  <td>{row.abstained ?? "—"}</td>
+                  <td>
+                    {row.abstained ?? "—"}
+                    {row.diagnosticBreakdown && (
+                      <small>{row.diagnosticBreakdown.incorrectAbstentions} incorrect</small>
+                    )}
+                  </td>
                   <td>
                     {row.validCitations === null ? "—" : row.validCitations + "/" + row.attempted}
                   </td>

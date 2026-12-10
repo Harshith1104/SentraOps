@@ -17,7 +17,7 @@ For the full handover workflow, create an account, create a workspace, and regis
 
 The recovery action verifies 32 newly stored healthy requests. The rolling detector can remain degraded while earlier failures are still in its window. Wait for that window to clear before resolving if you want Replay to include **Signal recovered**. The standard database window is 120 seconds and scheduled re-evaluation runs every 30 seconds. Deterministic evidence analysis is labelled in the report and works without provider credentials.
 
-To explore adaptive latency separately, choose **Settings → Monitoring rules → Latency** and select **Adaptive latency baseline**. A scoped service needs at least six complete, sufficiently sampled historical windows before it can produce an adaptive finding. A brand-new demo starts with limited history. Use the saved settings and baseline explanation to verify the feature, or run the controlled worker integration with recorded history. [Reliability](RELIABILITY.md)
+To explore adaptive latency separately, choose **Settings → Monitoring rules → Latency** and select **Adaptive latency baseline**. A scoped service needs at least six complete, sufficiently sampled historical windows before it can produce an adaptive finding. A brand-new demo starts with limited history. Use the saved settings and baseline explanation to verify the feature, or run the controlled worker integration with recorded history. Open **AI Investigations** for provider and mode labels, complete and partial multi-fault counts, and the distinction between reviewed and fresh synthetic cases. [Reliability](RELIABILITY.md) · [Evaluation](AI_EVALUATION_RESULTS.md)
 
 ## Connect the standalone sample
 

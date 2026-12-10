@@ -214,6 +214,16 @@ export const evaluationBenchmarkSchema = z.object({
   p95Ms: z.number().nonnegative().nullable(),
   recallAt4: z.number().min(0).max(1).nullable(),
   mrr: z.number().min(0).max(1).nullable(),
+  diagnosticBreakdown: z
+    .object({
+      mechanismsMatched: z.number().int().nonnegative(),
+      mechanismsExpected: z.number().int().nonnegative(),
+      multiFaultComplete: z.number().int().nonnegative(),
+      multiFaultCases: z.number().int().nonnegative(),
+      multiFaultPartial: z.number().int().nonnegative(),
+      incorrectAbstentions: z.number().int().nonnegative(),
+    })
+    .optional(),
 });
 export type EvaluationBenchmark = z.infer<typeof evaluationBenchmarkSchema>;
 export const reportSchema = z.object({
