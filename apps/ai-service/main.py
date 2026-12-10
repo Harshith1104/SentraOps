@@ -393,6 +393,7 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
     selected_ids = list(dict.fromkeys(item for item in [selection.source, *selection.additional] if item is not None))
     contradictory = set(selection.contradictory)
     conflicting_selection = any(item in contradictory for item in selected_ids)
+    attributed_services = {item.service for item in evidence if item.service and item.type in ("log", "trace")}
     hypotheses = []
     observations = set()
     for source_id in selected_ids:
@@ -412,7 +413,8 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
             supporting=[source.id],
             contradictory=list(dict.fromkeys(
                 item for item in selection.contradictory if item not in selected_ids and
-                (len(selected_ids) == 1 or (source.service and sources[item].service == source.service))
+                ((len(attributed_services) < 2 and len(selected_ids) == 1) or
+                 (source.service and sources[item].service == source.service))
             )),
             supportQuotes={source.id: quote},
         ))

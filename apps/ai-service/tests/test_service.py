@@ -317,6 +317,8 @@ def test_hybrid_isolates_service_sources_and_can_keep_a_partial_diagnosis(monkey
     checkout = checkout.model_copy(update={"service": "checkout"})
     warehouse = reference("trace:warehouse", "trace", "Warehouse load failed because a lease already existed.")
     warehouse = warehouse.model_copy(update={"service": "warehouse"})
+    healthy = reference("log:healthy", "log", "The warehouse acquired the lease successfully on a different request.")
+    healthy = healthy.model_copy(update={"service": "warehouse"})
     runbook = reference("runbook:leases", "runbook", "Generic lease rotation guidance.")
     calls = []
 
@@ -324,7 +326,8 @@ def test_hybrid_isolates_service_sources_and_can_keep_a_partial_diagnosis(monkey
         ids = [item["id"] for item in payload["evidence"]]
         calls.append(ids)
         primary = None if first_abstains and len(calls) == 1 else ids[0]
-        return MechanismSelection(source=primary, contradictory=[], runbooks=[]), {
+        contradictions = [ids[0]] if primary is None else [healthy.id] if healthy.id in ids else []
+        return MechanismSelection(source=primary, contradictory=contradictions, runbooks=[]), {
             "inputTokens": 10, "outputTokens": 3,
         }, set(ids)
 
@@ -334,14 +337,16 @@ def test_hybrid_isolates_service_sources_and_can_keep_a_partial_diagnosis(monkey
     response = client.post("/investigate", headers=headers, json={
         "service": "checkout", "title": "Concurrent faults", "kind": "error_rate",
         "configuration": "hybrid",
-        "evidence": [row.model_dump() for row in [checkout, warehouse, runbook]],
+        "evidence": [row.model_dump() for row in [checkout, warehouse, healthy, runbook]],
     })
     assert response.status_code == 200
-    assert calls == [[checkout.id, runbook.id], [warehouse.id, runbook.id]]
+    assert calls == [[checkout.id, runbook.id], [warehouse.id, healthy.id, runbook.id]]
     output = response.json()
     assert output["inputTokens"] == 20 and output["outputTokens"] == 6
     expected = [[warehouse.id]] if first_abstains else [[checkout.id], [warehouse.id]]
     assert [item["supporting"] for item in output["report"]["hypotheses"]] == expected
+    expected_contradictions = [[healthy.id]] if first_abstains else [[], [healthy.id]]
+    assert [item["contradictory"] for item in output["report"]["hypotheses"]] == expected_contradictions
     if first_abstains:
         assert "No supported mechanism was selected for checkout." in output["report"]["missingInformation"]
 
