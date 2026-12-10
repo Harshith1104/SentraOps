@@ -82,6 +82,8 @@ docker compose down
 
 Open [SentraOps](http://127.0.0.1:5173) and [the API documentation](http://127.0.0.1:5173/api/docs/). Complex components share the internal Compose network. MongoDB and Redis bind to host loopback for local tooling.
 
+GitHub Actions verified the containerized workflow, Redis reconnect and persistence across a restart. Public deployment awaits an authorized host, DNS and private database and queue access. [Hosted deployment](docs/DEPLOYMENT.md)
+
 To enable optional metrics, traces, and the sample HTTP service:
 
 ```sh
@@ -157,7 +159,7 @@ For evaluation on PowerShell:
 
 Use `.venv/bin/python` on macOS or Linux. The 10 December loopback run measured 24.05 ms dashboard p95 at 800 observations and 54.29 ms at 10,000. The 10,000-observation run during local inference measured 59.79 ms, with zero HTTP errors in all three runs. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
 
-The 8 December release verification adds resumable synthetic evaluation and an evidence-verified live hybrid path. Open **AI Investigations** to see recorded benchmark results alongside workspace activity. [Evaluation comparison and commands](docs/AI_EVALUATION_RESULTS.md) · [AI queue and load measurements](docs/AI_OPTIMIZATION_REPORT.md) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
+The release gate passed 78 automated tests and a separate 5/5 deterministic evaluation. npm and Python audits found zero known vulnerabilities, and axe found zero violations across 11 sampled views. Open **AI Investigations** to see the resumable synthetic benchmarks and recorded workspace timing, retries and token usage. [Evaluation comparison and commands](docs/AI_EVALUATION_RESULTS.md) · [Investigation dashboard](docs/screenshots/expansion/ai-operations-1440.png) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
 
 ## Engineering notes
 

@@ -4,6 +4,7 @@
 
 - Recovered and pushed the hosted configuration, curated captures, accessibility correction and expanded flagship test as `9d0e666`. Its native and container GitHub Actions jobs passed. The container job verified Redis outage readiness, reconnection and persisted incident data across a restart.
 - The compiled flagship walkthrough now inspects the application and SLO, follows a failed trace to the incident, compares the deployment, opens the cited runbook and verifies the administrator-approved recovery, replay, analytics and audit.
+- A separate isolated run with a 30-second rule verified that Replay orders stored recovery success, the detector's **Signal recovered** event and human resolution in sequence.
 - The matched repeat measured 24.05 ms dashboard p95 at 800, 54.29 ms idle at 10,000 and 59.79 ms at 10,000 during Ollama inference. Zero HTTP errors occurred. Parallel incident detection completed in 324 ms. The earlier 102.61 ms measurement remains in the report.
 - Reused the exact frozen provider configuration. Four additional fresh synthetic mechanism cases passed 3/4, with valid structure and citations on all responses. A development replay reproduced the CPU-cap abstention. Operational AI measurements and production origin and secret validation were added at this cutoff.
 - The release gate passed 33 unit, 12 live integration, 8 Chromium and 25 Python checks. Deterministic evaluation passed 5/5. Lint, formatting, typecheck, compiled builds and npm and Python audits passed. Axe reported zero violations across 11 sampled views.

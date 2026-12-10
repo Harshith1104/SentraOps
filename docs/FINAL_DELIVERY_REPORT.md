@@ -4,6 +4,8 @@
 
 The compiled flagship workflow covered all six modules in one isolated demo. It checked registered health, the availability objective before and after the incident, a tenant-scoped waterfall and its related incident link, direct and transitive impact, the recorded deployment comparison, the cited runbook, and approval and storage of 32 healthy requests. It then resolved and replayed the incident and checked analytics and audit history. The walkthrough exercises the same routes covered by the individual tests further down.
 
+An additional isolated run used a 30-second database rule window. After the approved action verified its 32 requests, the detector emitted a separate recovery event. Replay returned the recorded action success, signal recovery and human resolution in that order.
+
 **Release gate.** 78 automated tests passed across 33 unit, 12 live integration, 8 Chromium and 25 Python checks. The separate deterministic evaluation passed 5/5. Lint, formatting, typecheck and both production builds passed. npm and Python audits found zero known vulnerabilities. Chromium exercised five viewport widths with dark and light themes. axe reported zero violations across 11 sampled views. Mobile Lighthouse performance was 96 on the expansion build.
 
 The verified 10,000-observation dashboard p95 was **54.29 ms idle** and **59.79 ms during local inference**. The prior **102.61 ms** overlap remains part of the measured range. All benchmark observations were stored. The worker detected a different simulated fault within **324 ms** while the model ran. [Matched runs and resource samples](PERFORMANCE_OPTIMIZATION_REPORT.md)
