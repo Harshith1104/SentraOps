@@ -85,12 +85,17 @@ function issue(
   });
   res.json({ user: profile(user), accessToken });
 }
-export async function startSession(res: Response, user: UserProfile, redirect?: string) {
+export async function startSession(
+  res: Response,
+  user: UserProfile,
+  redirect?: string,
+  expiresAt = expires(),
+) {
   const refresh = secret();
   const session = await Sessions.create({
     userId: user._id,
     hash: hash(refresh),
-    expiresAt: expires(),
+    expiresAt,
   });
   if (redirect) {
     res.cookie(cookieName, refresh, { ...cookieConfig, maxAge: ttl });
@@ -127,7 +132,10 @@ export const tenant: RequestHandler = async (req, _res, next) => {
   const orgId = parse(id, req.params.orgId);
   const member = await findOr404(Members.findOne({ orgId, userId: req.identity.userId }).lean());
   const org = await findOr404(Orgs.findById(orgId).lean());
-  if (env.PUBLIC_DEMO_ONLY === "true" && !org.demo)
+  if (
+    env.PUBLIC_DEMO_ONLY === "true" &&
+    (!org.demo || !org.publicDemoExpiresAt || org.publicDemoExpiresAt <= new Date())
+  )
     throw new HttpError(404, "Workspace unavailable.");
   req.tenant = { orgId, role: member.role, demo: org.demo, retentionDays: org.retentionDays };
   next();

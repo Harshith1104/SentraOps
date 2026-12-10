@@ -19,7 +19,9 @@ orgRouter.get("/", async (req, res) => {
   const memberships = await Members.find({ userId: req.identity.userId }).limit(100).lean();
   const orgs = await Orgs.find({
     _id: { $in: memberships.map((entry) => entry.orgId) },
-    ...(env.PUBLIC_DEMO_ONLY === "true" ? { demo: true } : {}),
+    ...(env.PUBLIC_DEMO_ONLY === "true"
+      ? { demo: true, publicDemoExpiresAt: { $gt: new Date() } }
+      : {}),
   })
     .sort({ name: 1 })
     .lean();
@@ -34,8 +36,13 @@ orgRouter.get("/", async (req, res) => {
     })),
   );
 });
-export async function createOrg(userId: string, orgName: string, demo = false) {
-  const org = await Orgs.create({ ownerId: userId, name: orgName, demo });
+export async function createOrg(
+  userId: string,
+  orgName: string,
+  demo = false,
+  publicDemoExpiresAt?: Date,
+) {
+  const org = await Orgs.create({ ownerId: userId, name: orgName, demo, publicDemoExpiresAt });
   try {
     await Members.create({ orgId: org._id, userId, role: "owner" });
   } catch (error) {

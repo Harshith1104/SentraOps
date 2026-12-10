@@ -44,6 +44,7 @@ export const Users = model<
     passwordHash: string;
     notifications: boolean;
     githubId?: string;
+    publicDemoExpiresAt?: Date;
   }
 >(
   "User",
@@ -53,14 +54,22 @@ export const Users = model<
     passwordHash: required,
     notifications: { type: Boolean, default: true },
     githubId: String,
+    publicDemoExpiresAt: Date,
   },
   [
     [{ email: 1 }, { unique: true }],
     [{ githubId: 1 }, { unique: true, sparse: true }],
+    [{ publicDemoExpiresAt: 1 }, { sparse: true }],
   ],
 );
 export const Orgs = model<
-  RecordBase & { name: string; ownerId: string; demo: boolean; retentionDays: number }
+  RecordBase & {
+    name: string;
+    ownerId: string;
+    demo: boolean;
+    retentionDays: number;
+    publicDemoExpiresAt?: Date;
+  }
 >(
   "Organization",
   {
@@ -68,8 +77,12 @@ export const Orgs = model<
     ownerId: required,
     demo: { type: Boolean, default: false },
     retentionDays: { type: Number, default: 30 },
+    publicDemoExpiresAt: Date,
   },
-  [[{ ownerId: 1 }, { unique: true, partialFilterExpression: { demo: true } }]],
+  [
+    [{ ownerId: 1 }, { unique: true, partialFilterExpression: { demo: true } }],
+    [{ demo: 1, publicDemoExpiresAt: 1 }],
+  ],
 );
 export const Members = model<Tenant & { userId: string; role: Role }>(
   "Membership",

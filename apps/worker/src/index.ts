@@ -16,6 +16,7 @@ import {
 } from "../../api/src/db.js";
 import { investigate } from "../../api/src/agent.js";
 import { tickDemo } from "../../api/src/demo.js";
+import { purgeExpiredPublicDemos } from "../../api/src/demo-retention.js";
 import { detect } from "../../api/src/detection.js";
 import { indexDocument, InvestigationProviderError } from "../../api/src/knowledge.js";
 import {
@@ -45,10 +46,13 @@ const worker = new Worker(
   env.QUEUE_PREFIX + "-operations",
   async (job) => {
     if (job.name === "tick") {
+      if (env.PUBLIC_DEMO_ONLY === "true") await purgeExpiredPublicDemos();
       const cutoff = new Date(Date.now() - 3600000);
-      const orgs = await Orgs.find({
-        $or: [{ demo: false }, { demo: true, createdAt: { $gte: cutoff } }],
-      })
+      const orgs = await Orgs.find(
+        env.PUBLIC_DEMO_ONLY === "true"
+          ? { demo: true, publicDemoExpiresAt: { $gt: new Date() } }
+          : { $or: [{ demo: false }, { demo: true, createdAt: { $gte: cutoff } }] },
+      )
         .select("_id")
         .lean();
       const alertWorkspaces = new Set(
@@ -98,6 +102,11 @@ const worker = new Worker(
       return;
     }
     const { orgId } = scope.parse(job.data);
+    if (
+      env.PUBLIC_DEMO_ONLY === "true" &&
+      !(await Orgs.exists({ _id: orgId, demo: true, publicDemoExpiresAt: { $gt: new Date() } }))
+    )
+      return;
     switch (job.name) {
       case "telemetry": {
         const { appId, events } = telemetryBatch.extend({ appId: id, orgId: id }).parse(job.data);
@@ -164,6 +173,11 @@ const aiWorker = new Worker(
   async (job) => {
     if (job.name !== "investigate") throw new Error("Unknown AI job type");
     const { orgId, investigationId } = scope.extend({ investigationId: id }).parse(job.data);
+    if (
+      env.PUBLIC_DEMO_ONLY === "true" &&
+      !(await Orgs.exists({ _id: orgId, demo: true, publicDemoExpiresAt: { $gt: new Date() } }))
+    )
+      return;
     await investigate(orgId, investigationId, job.attemptsMade + 1);
   },
   { connection, concurrency: 1, lockDuration: 60000 },

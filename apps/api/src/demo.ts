@@ -26,6 +26,7 @@ import { audit, enforceQuota, findOr404, HttpError, parse, queue } from "./runti
 const ensureEnabled = () => {
   if (env.DEMO_ENABLED !== "true") throw new HttpError(404, "Demo Lab is disabled.");
 };
+const publicDemoLifetimeMs = 60 * 60 * 1000;
 export const demoPublic = Router();
 demoPublic.get("/availability", (_req, res) => {
   res.json({
@@ -41,14 +42,17 @@ demoPublic.post("/session", rateLimit({ windowMs: 3600000, limit: 18 }), async (
     if (backlog.waiting + backlog.prioritized + backlog.delayed >= 500)
       throw new HttpError(503, "The demo is busy. Try again shortly.");
   }
+  const publicDemoExpiresAt =
+    env.PUBLIC_DEMO_ONLY === "true" ? new Date(Date.now() + publicDemoLifetimeMs) : undefined;
   const user = await Users.create({
     name: "Demo Operator",
     email: randomUUID() + "@demo.sentraops.invalid",
     passwordHash: "disabled",
+    publicDemoExpiresAt,
   });
-  const org = await createOrg(user._id, "Northstar Commerce", true);
+  const org = await createOrg(user._id, "Northstar Commerce", true, publicDemoExpiresAt);
   await initializeDemo(org._id);
-  await startSession(res.status(201), user);
+  await startSession(res.status(201), user, undefined, publicDemoExpiresAt);
 });
 demoPublic.post("/workspace", signedIn, async (req, res) => {
   ensureEnabled();
@@ -254,7 +258,12 @@ async function initializeDemo(orgId: string) {
 }
 export async function tickDemo() {
   if (env.DEMO_ENABLED !== "true") return;
-  const active = await Orgs.find({ demo: true, createdAt: { $gt: new Date(Date.now() - 3600000) } })
+  const active = await Orgs.find({
+    demo: true,
+    ...(env.PUBLIC_DEMO_ONLY === "true"
+      ? { publicDemoExpiresAt: { $gt: new Date() } }
+      : { createdAt: { $gt: new Date(Date.now() - publicDemoLifetimeMs) } }),
+  })
     .sort({ createdAt: -1 })
     .limit(20)
     .lean();

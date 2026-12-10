@@ -188,3 +188,41 @@ jobs:
           path: |
             compose.log
             test-results
+
+  free-demo-arm:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - name: Start the free demo profile on ARM64
+        run: |
+          test "$(uname -m)" = aarch64
+          bash scripts/free-demo.sh init demo.example.test
+          bash scripts/free-demo.sh compose config --quiet
+          bash scripts/free-demo.sh compose up -d --build --wait --wait-timeout 150
+      - name: Verify guest isolation and private datastores
+        run: node tests/deployment/free-demo.mjs
+      - name: Backup, restore to a separate database, and verify restart persistence
+        run: |
+          export XDG_STATE_HOME="$RUNNER_TEMP"
+          bash scripts/free-demo.sh backup
+          archive="$XDG_STATE_HOME/sentraops-free-demo/$(date -u +%F).archive.gz"
+          bash scripts/free-demo.sh compose exec -T mongo sh -ec '
+            mongorestore --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" \
+              --authenticationDatabase admin --archive --gzip --stopOnError \
+              --nsFrom "sentraops_demo.*" --nsTo "sentraops_demo_restore_ci.*"
+          ' < "$archive"
+          bash scripts/free-demo.sh compose restart mongo redis
+          bash scripts/free-demo.sh compose up -d --no-build --wait --wait-timeout 120
+          bash scripts/free-demo.sh compose exec -T mongo sh -ec '
+            mongosh --quiet admin --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --eval \
+              "const active = db.getSiblingDB(\"sentraops_demo\"); const restored = db.getSiblingDB(\"sentraops_demo_restore_ci\"); const ids = (database) => database.organizations.find({demo:true}).sort({_id:1}).map((org) => org._id); if (ids(active).length !== 2 || JSON.stringify(ids(active)) !== JSON.stringify(ids(restored))) quit(1);"
+          '
+      - name: Stop smoke-test services
+        if: always()
+        run: |
+          bash scripts/free-demo.sh compose ps
+          bash scripts/free-demo.sh compose down

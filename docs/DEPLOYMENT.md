@@ -1,5 +1,46 @@
 # Deployment
 
+## Zero-cost public demo
+
+Use one OCI Always Free `VM.Standard.A1.Flex` instance with Ubuntu 24.04 ARM64, 2 OCPUs, 12 GB RAM and a 64 GB boot volume. The current allowance is 1,500 OCPU-hours and 9,000 GB-hours per month, 200 GB total block storage and 10 TB monthly outbound transfer. The VM uses the account's eligible home region. Confirm shape capacity and the allocation in the OCI console before creating anything. Idle instances are eligible for reclamation and the free tier has no uptime SLA. This profile targets ₹0 per month on a Free Tier account within its allowances. [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+
+The VM runs Caddy on the host and the existing Nginx frontend, API, operational and AI queues, deterministic AI service, authenticated MongoDB and persistent Redis in Docker Compose. The database and Redis are reachable only inside the project network. The frontend binds loopback. Log rotation, memory limits, two operational consumers and one AI consumer keep resource use bounded. Optional monitoring is excluded from this profile. MongoDB 7.0 is pinned for the ARM test path. It requires ARMv8.2-A or later. [MongoDB platform requirements](https://www.mongodb.com/docs/manual/administration/production-notes/)
+
+1. Create or sign in to your own Oracle Free Tier tenancy. Oracle may require card identity verification and a temporary authorization hold. Keep the tenancy on the Free Tier and select an Always Free A1 instance in its home region. Use an SSH public key generated on your machine. Share the VM hostname and authorize access using an existing SSH profile or an SSH public key. [Oracle signup](https://signup.cloud.oracle.com/) · [Free Tier eligibility and verification](https://www.oracle.com/cloud/free/faq/)
+2. Point an existing hostname or a free Duck DNS subdomain to the VM's public IPv4 address. Allow inbound TCP 80 and 443 in the cloud and host firewall. Restrict TCP 22 to the operator's IP. Install Docker Engine with the Compose plugin and Caddy. [Duck DNS](https://www.duckdns.org/) · [Docker on Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Caddy installation](https://caddyserver.com/docs/install)
+3. Check out the verified release on the VM and run the following commands. Keep the generated owner-readable configuration private. The project has a separate name and volumes.
+
+```sh
+git clone https://github.com/Harshith1104/SentraOps.git
+cd SentraOps
+git switch --detach VERIFIED_COMMIT
+bash scripts/free-demo.sh init YOUR_HOSTNAME
+bash scripts/free-demo.sh compose config --quiet
+bash scripts/free-demo.sh compose up -d --build --wait --wait-timeout 150
+```
+
+Set the same hostname in `/etc/caddy/Caddyfile` and reload Caddy.
+
+```caddyfile
+YOUR_HOSTNAME {
+  reverse_proxy 127.0.0.1:15173
+}
+```
+
+```sh
+sudo caddy validate --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+curl -I http://YOUR_HOSTNAME/
+curl -fsS https://YOUR_HOSTNAME/api/v1/demo/availability
+```
+
+4. Open the HTTPS hostname independently and complete the [demo workflow](DEMO_GUIDE.md). Check that the browser sees secure cookies, live Socket.IO updates, valid TLS and persisted results after restart.
+5. Run `bash scripts/free-demo.sh backup` from the project root as a scheduled operator task. It pauses writes, creates a private verified gzip archive, resumes services and keeps up to seven daily copies under the operator's state directory. Copy encrypted archives to storage you already control to survive loss of the VM. Use the isolated restore procedure below. To roll back, check out the last verified compatible commit and repeat the Compose build and readiness checks with the same project, configuration and volumes.
+
+The public demo uses credential-free deterministic investigations. Atlas Free offers shared Vector Search and 0.5 GB of database storage, with throughput and inactivity limits. The single VM keeps telemetry private and avoids those limits. The app retains its optional Atlas support. Paid or time-limited compute credits from student offers, Render's sleeping free web service, and short-lived Atlas ephemeral clusters do not satisfy this deployment's operating requirements. [Atlas limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) · [Render free plans](https://render.com/docs/free) · [GitHub Student Pack](https://education.github.com/pack)
+
+Public activation remains pending an authorized VM and DNS hostname. The local compiled demo is available at `http://127.0.0.1:5173`. It supports the same walkthrough for a recorded or screen-shared demonstration.
+
 The cloud candidate passed both GitHub jobs, including isolated backup restoration, readiness recovery and the production-mode demo safety checks. Public activation requires an authorized Linux host with Docker Compose, DNS for its HTTPS hostname, and operator access to private MongoDB and Redis. Follow the hosted procedure below once those are available. [Cloud candidate CI](https://github.com/Harshith1104/SentraOps/actions/runs/48537884483)
 
 ## Local Compose
@@ -69,7 +110,7 @@ sentraops.example.org {
 }
 ```
 
-For a separate public demo deployment, use a dedicated origin, MongoDB database, Redis queue prefix and secrets. Set `HOSTED_DEMO_ENABLED=true`. The app requires deterministic analysis and local indexing. It enforces one-hour sessions without sliding refresh, a global admission quota, and backlog gates. The dedicated instance accepts simulation telemetry and denies public key-based ingestion and regular registration. MongoDB TTL removes session and telemetry records. Schedule retention and cleanup of remaining demo records on the dedicated database. Keep private operational data in its separate deployment.
+For a separate public demo deployment, use a dedicated origin, MongoDB database, Redis queue prefix and secrets. Set `HOSTED_DEMO_ENABLED=true`. The app requires deterministic analysis and local indexing. It enforces one-hour sessions without sliding refresh, a global admission quota, and backlog gates. The dedicated instance accepts simulation telemetry and denies public key-based ingestion and regular registration. Its worker purges explicitly expiring guest workspaces and their tenant records in bounded batches after a ten-minute drain period. Legacy records without a management marker are retained for an operator to review. Keep private operational data in its separate deployment.
 
 The remaining operator action is to provide an authorized Linux host with managed access, the public DNS name or an approved HTTPS hostname, and a way to inject the private datastore endpoints and independent secrets. Use the host's secret store. Verify TLS redirects, secure cookies, live updates, backups and the complete demo from an independent client before sharing the link.
 

@@ -1,5 +1,11 @@
 # Implementation status
 
+## Zero-cost rollout · 10 December 2026
+
+- Recovered the clean `7443a22` release and its 90-test baseline. The current Oracle Always Free A1 allowance supports a single 2-OCPU, 12-GB ARM64 demo VM. No authorized OCI account or VM was available. [Deployment and signup](DEPLOYMENT.md)
+- Added a standalone Compose profile with private authenticated data services, bounded logs and memory, deterministic AI, host-side HTTPS configuration and retained backups. Local Compose validation passed. ARM64 execution, two-guest isolation and isolated backup restore run in GitHub Actions.
+- Marked dedicated guests for bounded tenant cleanup after their one-hour session and a ten-minute drain. The live MongoDB regression drained 1,201 observations across two passes and preserved unrelated workspaces. Next verification is the ARM job, followed by local semantic retrieval measurement and the persisted demo walkthrough.
+
 ## Service-scoped release · 10 December 2026
 
 - Pushed `cbdfb53` with Python 3.10 compatibility, scoped OTLP, adaptive latency and isolated hosted safeguards. Both jobs passed. [Cloud candidate CI](https://github.com/Harshith1104/SentraOps/actions/runs/48537884483)

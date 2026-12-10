@@ -1,0 +1,65 @@
+services:
+  mongo:
+    profiles: !reset []
+    ports: !reset []
+    image: mongo:7.0.48
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5"]
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: sentraops_admin
+      MONGO_INITDB_ROOT_PASSWORD: ${DEMO_MONGO_ADMIN_PASSWORD:?Run scripts/free-demo.sh init}
+      MONGO_INITDB_DATABASE: sentraops_demo
+      DEMO_MONGO_PASSWORD: ${DEMO_MONGO_PASSWORD:?Run scripts/free-demo.sh init}
+    volumes:
+      - ./infrastructure/docker/init-demo-mongo.js:/docker-entrypoint-initdb.d/01-demo.js:ro
+    healthcheck:
+      test:
+        ["CMD", "mongosh", "--quiet", "--eval", "quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)"]
+      start_period: 30s
+    mem_limit: 1600m
+    pids_limit: 128
+    logging: &bounded-logs
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+  redis:
+    profiles: !reset []
+    ports: !reset []
+    environment:
+      REDISCLI_AUTH: ${DEMO_REDIS_PASSWORD:?Run scripts/free-demo.sh init}
+    command:
+      [
+        "redis-server",
+        "--appendonly",
+        "yes",
+        "--maxmemory",
+        "192mb",
+        "--maxmemory-policy",
+        "noeviction",
+        "--requirepass",
+        "${DEMO_REDIS_PASSWORD:?Run scripts/free-demo.sh init}",
+      ]
+    mem_limit: 384m
+    pids_limit: 64
+    logging: *bounded-logs
+  api:
+    depends_on: &wait-for-data
+      mongo: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    environment: &demo-operations
+      DEMO_ENABLED: "true"
+      PUBLIC_DEMO_ONLY: "true"
+      AI_PROVIDER: deterministic
+      EMBEDDING_MODEL: ""
+      ATLAS_VECTOR_INDEX: ""
+      WORKER_CONCURRENCY: "2"
+  worker:
+    depends_on: *wait-for-data
+    environment: *demo-operations
+  ai:
+    environment:
+      AI_PROVIDER: deterministic
+      AI_API_KEY: ""
+      AI_BASE_URL: ""
+      AI_MODEL: ""
+      EMBEDDING_MODEL: ""
