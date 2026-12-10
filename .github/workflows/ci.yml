@@ -122,19 +122,60 @@ jobs:
       - name: Verify persisted observations and resolution after restart
         run: |
           state() {
-            docker compose exec -T mongo mongosh --quiet sentraops --eval '
+            docker compose exec -T mongo mongosh --quiet "$1" --eval '
               const incident = db.incidents.findOne({status:"resolved"});
               if (!incident || !db.telemetries.findOne({orgId:incident.orgId,serviceId:incident.serviceId}) ||
-                  !db.investigations.findOne({orgId:incident.orgId,incidentId:incident._id,state:"completed"})) quit(1);
+                  !db.investigations.findOne({orgId:incident.orgId,incidentId:incident._id,state:"completed"}) ||
+                  !db.remediations.findOne({orgId:incident.orgId,incidentId:incident._id,state:"succeeded"})) quit(1);
               print(incident._id);
             '
           }
-          recorded="$(state)"
+          recorded="$(state sentraops)"
           test -n "$recorded"
           docker compose restart mongo redis ai api worker web
           docker compose --profile sample up --wait --wait-timeout 120
-          test "$recorded" = "$(state)"
+          test "$recorded" = "$(state sentraops)"
           curl -fsS "$TEST_WEB_URL/api/v1/demo/availability"
+          docker compose exec -T mongo mongodump --db sentraops --archive --gzip |
+            docker compose exec -T mongo mongorestore --archive --gzip \
+              --nsFrom 'sentraops.*' --nsTo 'sentraops_restore_ci.*' --stopOnError
+          test "$recorded" = "$(state sentraops_restore_ci)"
+      - name: Verify production runtime and dedicated demo boundaries
+        env:
+          COMPOSE_WEB_ORIGINS: https://fixture.example.test
+          COMPOSE_MONGO_URL: mongodb://mongo:27017/sentraops_public_ci
+          COMPOSE_REDIS_URL: redis://redis:6379
+          JWT_SECRET: fixture-public-jwt-unused-outside-ci
+          AI_SHARED_SECRET: fixture-public-ai-unused-outside-ci
+          WEBHOOK_ENCRYPTION_SECRET: fixture-public-encryption-unused-outside-ci
+          QUEUE_PREFIX: public-demo-ci
+          HOSTED_DEMO_ENABLED: "true"
+        run: |
+          docker compose -f docker-compose.yml -f infrastructure/docker/hosted.compose.yml \
+            --profile local-data up --no-build --wait --wait-timeout 120
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          const endpoint = process.env.TEST_WEB_URL + "/api/v1";
+          const post = (path, token) => fetch(endpoint + path, {
+            method: "POST",
+            headers: token ? { authorization: "Bearer " + token } : {},
+          });
+          assert.equal((await post("/auth/register")).status, 403);
+          assert.equal((await post("/ingest/telemetry")).status, 403);
+          const demo = await post("/demo/session");
+          assert.equal(demo.status, 201);
+          assert.match(demo.headers.get("set-cookie"), /; Secure/);
+          assert.match(demo.headers.get("set-cookie"), /Max-Age=(35\d\d|3600);/);
+          const { accessToken } = await demo.json();
+          assert.equal((await post("/orgs", accessToken)).status, 403);
+          const scoped = await fetch(endpoint + "/orgs", {
+            headers: { authorization: "Bearer " + accessToken },
+          });
+          assert.equal(scoped.status, 200);
+          const workspaces = await scoped.json();
+          assert.equal(workspaces.length, 1);
+          assert.equal(workspaces[0].demo, true);
+          NODE
       - name: Capture logs and stop containers
         if: always()
         run: |

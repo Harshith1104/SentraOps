@@ -52,7 +52,9 @@ const cookieConfig = {
   path: "/api/v1/auth",
 };
 const ttl = 14 * 24 * 3600 * 1000;
-const expires = () => new Date(Date.now() + ttl);
+const publicDemoTtl = 60 * 60 * 1000;
+const expires = () =>
+  new Date(Date.now() + (env.PUBLIC_DEMO_ONLY === "true" ? publicDemoTtl : ttl));
 const tokenSchema = z.object({ sub: id, sid: id, exp: z.number() });
 const dummyHash = bcrypt.hashSync("sentraops-invalid-account-fallback", 12);
 const mailer = env.SMTP_URL ? nodemailer.createTransport(env.SMTP_URL) : undefined;
@@ -63,7 +65,13 @@ export const profile = (user: UserProfile): UserProfile => ({
   notifications: user.notifications,
 });
 
-function issue(res: Response, user: UserProfile, sessionId: string, refresh: string) {
+function issue(
+  res: Response,
+  user: UserProfile,
+  sessionId: string,
+  refresh: string,
+  expiresAt: Date,
+) {
   const accessToken = jwt.sign({ sid: sessionId }, env.JWT_SECRET, {
     algorithm: "HS256",
     subject: user._id,
@@ -71,7 +79,10 @@ function issue(res: Response, user: UserProfile, sessionId: string, refresh: str
     audience: "sentraops-web",
     expiresIn: "15m",
   });
-  res.cookie(cookieName, refresh, { ...cookieConfig, maxAge: ttl });
+  res.cookie(cookieName, refresh, {
+    ...cookieConfig,
+    maxAge: Math.max(0, expiresAt.getTime() - Date.now()),
+  });
   res.json({ user: profile(user), accessToken });
 }
 export async function startSession(res: Response, user: UserProfile, redirect?: string) {
@@ -86,7 +97,7 @@ export async function startSession(res: Response, user: UserProfile, redirect?: 
     res.redirect(303, redirect);
     return;
   }
-  issue(res, user, session._id, refresh);
+  issue(res, user, session._id, refresh, session.expiresAt);
 }
 export async function authenticate(value: unknown) {
   if (typeof value !== "string") throw new HttpError(401, "Sign in to continue.");
@@ -116,6 +127,8 @@ export const tenant: RequestHandler = async (req, _res, next) => {
   const orgId = parse(id, req.params.orgId);
   const member = await findOr404(Members.findOne({ orgId, userId: req.identity.userId }).lean());
   const org = await findOr404(Orgs.findById(orgId).lean());
+  if (env.PUBLIC_DEMO_ONLY === "true" && !org.demo)
+    throw new HttpError(404, "Workspace unavailable.");
   req.tenant = { orgId, role: member.role, demo: org.demo, retentionDays: org.retentionDays };
   next();
 };
@@ -130,6 +143,7 @@ function sameOrigin(origin: string | undefined) {
   if (origin && !origins.includes(origin)) throw new HttpError(403, "Origin is not allowed.");
 }
 router.post("/register", authLimit, async (req, res) => {
+  if (env.PUBLIC_DEMO_ONLY === "true") throw new HttpError(403, "Open an isolated demo workspace.");
   sameOrigin(req.get("origin"));
   const data = parse(registerSchema, req.body);
   const user = await Users.create({
@@ -158,12 +172,17 @@ router.post("/refresh", sessionLimit, async (req, res) => {
   const refresh = secret();
   const session = await Sessions.findOneAndUpdate(
     { hash: hash(current.data), expiresAt: { $gt: new Date() } },
-    { $set: { hash: hash(refresh), expiresAt: expires() } },
+    {
+      $set: {
+        hash: hash(refresh),
+        ...(env.PUBLIC_DEMO_ONLY === "true" ? {} : { expiresAt: expires() }),
+      },
+    },
     { new: true },
   ).lean();
   if (!session) throw new HttpError(401, "Refresh token already used or expired.");
   const user = await findOr404(Users.findById(session.userId).lean());
-  issue(res, user, session._id, refresh);
+  issue(res, user, session._id, refresh, session.expiresAt);
 });
 router.post("/logout", sessionLimit, async (req, res) => {
   sameOrigin(req.get("origin"));

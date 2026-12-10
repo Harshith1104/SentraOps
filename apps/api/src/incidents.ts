@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { env } from "../../../packages/config/env.js";
 import {
   environment,
   evaluationBenchmarkSchema,
@@ -301,6 +302,12 @@ incidentRouter.post(
     const { configuration } = parse(investigationInput, req.body);
     await readIncident(orgId, incidentId);
     await enforceQuota("investigation", orgId + ":" + req.identity.userId, 8);
+    if (env.PUBLIC_DEMO_ONLY === "true") {
+      await enforceQuota("public-demo-investigation", orgId, 12, 3600);
+      const backlog = await aiQueue.getJobCounts("waiting", "delayed");
+      if (backlog.waiting + backlog.delayed >= 50)
+        throw new HttpError(503, "The investigation queue is busy. Try again shortly.");
+    }
     let record;
     try {
       record = await Investigations.create({

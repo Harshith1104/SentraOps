@@ -11,6 +11,17 @@ beforeEach(() => {
   vi.stubEnv("WEB_ORIGINS", "https://ops.example.test");
   vi.stubEnv("HOST", "127.0.0.1");
   vi.stubEnv("TRUST_PROXY", "false");
+  vi.stubEnv("PUBLIC_DEMO_ONLY", "false");
+});
+
+test("hosted public demo accepts only credential-free investigations", async () => {
+  vi.stubEnv("DEMO_ENABLED", "true");
+  vi.stubEnv("PUBLIC_DEMO_ONLY", "true");
+  vi.stubEnv("AI_PROVIDER", "ollama");
+  await expect(config()).rejects.toThrow("A dedicated public demo requires");
+  vi.resetModules();
+  vi.stubEnv("AI_PROVIDER", "deterministic");
+  await expect(config()).resolves.toMatchObject({ env: { PUBLIC_DEMO_ONLY: "true" } });
 });
 
 afterEach(() => {

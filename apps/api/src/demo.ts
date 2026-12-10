@@ -31,6 +31,12 @@ demoPublic.get("/availability", (_req, res) => {
 });
 demoPublic.post("/session", rateLimit({ windowMs: 3600000, limit: 18 }), async (_req, res) => {
   ensureEnabled();
+  if (env.PUBLIC_DEMO_ONLY === "true") {
+    await enforceQuota("public-demo", "global", 60, 3600);
+    const backlog = await queue.getJobCounts("waiting", "prioritized", "delayed");
+    if (backlog.waiting + backlog.prioritized + backlog.delayed >= 500)
+      throw new HttpError(503, "The demo is busy. Try again shortly.");
+  }
   const user = await Users.create({
     name: "Demo Operator",
     email: randomUUID() + "@demo.sentraops.invalid",

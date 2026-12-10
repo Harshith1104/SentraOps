@@ -48,6 +48,8 @@ To receive deployment and commit events, configure a repository within the appli
 
 ## Hosted Compose
 
+Use an authorized Linux VM with Compose, Caddy and private MongoDB and Redis. One always-on x86 VM is the smallest operational footprint for deterministic mode. A 4 GiB development or demo VM is a starting point for staging measurements. DigitalOcean lists its 4 GiB Basic Droplet at USD 24 per month before backups and data services. Render's free web tier sleeps and its continuously running background workers require a paid plan. Atlas Flex can serve a small workload with up to 5 GB of storage and USD 30 per month of Atlas usage. A production Atlas tier must be chosen against private networking, restore and capacity needs. These are listed rates. No infrastructure has been purchased. [DigitalOcean pricing](https://www.digitalocean.com/pricing/droplets) · [Render free tier](https://render.com/docs/free) · [Render pricing](https://render.com/pricing) · [Atlas pricing](https://www.mongodb.com/pricing)
+
 The [hosted override](../infrastructure/docker/hosted.compose.yml) uses the same images on an authorized host with Docker Compose 2.24.4 or later. It starts web, API, worker and AI. Supply authenticated private MongoDB and persistent Redis connections, a dedicated queue prefix, the public HTTPS origin, and independent JWT, AI and webhook encryption secrets through the host's secret environment. The public demo defaults to disabled. [Compose override syntax](https://docs.docker.com/reference/compose-file/merge/)
 
 ```sh
@@ -64,7 +66,25 @@ sentraops.example.org {
 }
 ```
 
-For a separate public demo deployment, set `HOSTED_DEMO_ENABLED=true` on its dedicated origin, MongoDB database, Redis queue prefix and secrets. Keep model inference deterministic unless a provider and its budget have been approved. Verify TLS redirect, signup, secure session cookies, live updates, the simulated incident workflow, backups and rollback in authorized staging before publishing the URL.
+For a separate public demo deployment, use a dedicated origin, MongoDB database, Redis queue prefix and secrets. Set `HOSTED_DEMO_ENABLED=true`. The app enforces deterministic analysis, one-hour sessions without sliding refresh, a global admission quota, and backlog gates. The dedicated instance accepts simulation telemetry and denies public key-based ingestion and regular registration. MongoDB TTL removes session and telemetry records. Schedule retention and cleanup of remaining demo records on the dedicated database. Keep private operational data in its separate deployment.
+
+The remaining operator action is to provide an authorized Linux host with managed access, the public DNS name or an approved HTTPS hostname, and a way to inject the private datastore endpoints and independent secrets. Use the host's secret store. Verify TLS redirects, secure cookies, live updates, backups and the complete demo from an independent client before sharing the link.
+
+### Backup, restore and rollback
+
+1. Record the deployed Git commit and MongoDB server version. Schedule backups with the datastore provider or use MongoDB Database Tools from a private administration host. For a standalone logical dump, pause API and worker writes during the dump. Use the provider's consistent snapshot path when available.
+2. Keep archives encrypted and private. Set retention with the staging or production data owner. For a small demo, start with daily backups and keep seven daily and four weekly copies if capacity permits.
+3. Restore the archive into an empty, separately named verification database using a limited restore credential. Compare a known incident, its tenant-scoped observations, the completed investigation and its remediation. Restore application secrets separately if old encrypted integrations must continue working.
+4. Test rollback to the recorded application commit with a compatible database. Check readiness and Socket.IO after restart. An incompatible application or MongoDB version requires its migration or restore procedure before switching traffic.
+
+```sh
+umask 077
+mongodump --uri "$SENTRA_BACKUP_URI" --archive=sentraops.archive.gz --gzip
+mongorestore --uri "$SENTRA_RESTORE_URI" --archive=sentraops.archive.gz --gzip \
+  --nsFrom 'sentraops.*' --nsTo 'sentraops_restore_verification.*' --stopOnError
+```
+
+Set the source URI database to `sentraops` for this example. The restore credential must target an empty verification database. Use no `--drop` for the restore exercise. [MongoDB dump and restore](https://www.mongodb.com/docs/database-tools/mongorestore/)
 
 ## AWS reference architecture
 

@@ -130,7 +130,7 @@ export function createApp() {
   app.use("/api/v1/ingest", express.json({ limit: "600kb" }), ingestion);
   app.use(express.json({ limit: "3mb" }), cookieParser());
   app.use("/api/v1/auth", authRouter);
-  app.use("/api/v1/auth/github", githubAuth);
+  if (env.PUBLIC_DEMO_ONLY !== "true") app.use("/api/v1/auth/github", githubAuth);
   app.use("/api/v1/demo", demoPublic);
   app.use("/api/v1/orgs/:orgId/settings", settingsRouter);
   app.use("/api/v1/orgs", orgRouter);

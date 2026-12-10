@@ -1,5 +1,10 @@
 # Implementation status
 
+## Cloud and AI expansion · 10 December 2026
+
+- Recovered the clean, synchronized `638c161` release. Its two GitHub jobs passed and the compiled local web, API, worker and AI readiness endpoints responded.
+- No existing cloud, DNS, private datastore or hosted AI access was identified. Complete hosted configuration and isolated backup/restore verification first. Then verify bounded multi-source investigations, retrieval and detection against synthetic fixtures before changing the investigation UI.
+
 ## Final release handover · 10 December 2026
 
 - Recovered and pushed the hosted configuration, curated captures, accessibility correction and expanded flagship test as `9d0e666`. Its native and container GitHub Actions jobs passed. The container job verified Redis outage readiness, reconnection and persisted incident data across a restart.

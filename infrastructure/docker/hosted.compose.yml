@@ -11,7 +11,16 @@ x-hosted: &hosted
     WEBHOOK_ENCRYPTION_SECRET: ${WEBHOOK_ENCRYPTION_SECRET:?Set an independent encryption secret}
     QUEUE_PREFIX: ${QUEUE_PREFIX:?Set a dedicated queue prefix}
     DEMO_ENABLED: ${HOSTED_DEMO_ENABLED:-false}
+    PUBLIC_DEMO_ONLY: ${HOSTED_DEMO_ENABLED:-false}
     TRUST_PROXY_HOPS: "2"
+  mem_limit: 768m
+  pids_limit: 128
+  security_opt: [no-new-privileges:true]
+  logging: &bounded-logs
+    driver: local
+    options:
+      max-size: "20m"
+      max-file: "3"
 
 services:
   mongo:
@@ -21,5 +30,14 @@ services:
   api: *hosted
   worker: *hosted
   ai:
+    mem_limit: 512m
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    logging: *bounded-logs
     environment:
       AI_SHARED_SECRET: ${AI_SHARED_SECRET:?Set an independent internal AI secret}
+  web:
+    mem_limit: 128m
+    pids_limit: 64
+    security_opt: [no-new-privileges:true]
+    logging: *bounded-logs

@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
+import { env } from "../../../packages/config/env.js";
 import {
   auditQuery,
   can,
@@ -16,7 +17,10 @@ export const orgRouter = Router();
 orgRouter.use(signedIn);
 orgRouter.get("/", async (req, res) => {
   const memberships = await Members.find({ userId: req.identity.userId }).limit(100).lean();
-  const orgs = await Orgs.find({ _id: { $in: memberships.map((entry) => entry.orgId) } })
+  const orgs = await Orgs.find({
+    _id: { $in: memberships.map((entry) => entry.orgId) },
+    ...(env.PUBLIC_DEMO_ONLY === "true" ? { demo: true } : {}),
+  })
     .sort({ name: 1 })
     .lean();
   const roles = new Map(memberships.map((member) => [member.orgId, member.role]));
@@ -48,6 +52,7 @@ export async function createOrg(userId: string, orgName: string, demo = false) {
   };
 }
 orgRouter.post("/", async (req, res) => {
+  if (env.PUBLIC_DEMO_ONLY === "true") throw new HttpError(403, "Open an isolated demo workspace.");
   const { name: orgName } = parse(z.object({ name }).strict(), req.body);
   if ((await Members.countDocuments({ userId: req.identity.userId })) >= 100)
     throw new HttpError(409, "Workspace limit reached.");

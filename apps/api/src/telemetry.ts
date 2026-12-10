@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { env } from "../../../packages/config/env.js";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import {
@@ -261,6 +262,8 @@ ingestion.post(
   "/telemetry",
   rateLimit({ windowMs: 60000, limit: 240, standardHeaders: "draft-8", legacyHeaders: false }),
   async (req, res) => {
+    if (env.PUBLIC_DEMO_ONLY === "true")
+      throw new HttpError(403, "The public demo accepts only built-in simulations.");
     const rawKey = req.get("authorization")?.match(/^Bearer (so_[A-Za-z0-9_-]{43})$/)?.[1];
     if (!rawKey) throw new HttpError(401, "A scoped ingestion key is required.");
     const key = await Keys.findOne({ hash: hash(rawKey), revokedAt: { $exists: false } }).lean();
