@@ -1,12 +1,18 @@
 # Known issues and release boundaries
 
+## 10 December 2026
+
+- The final local overlap repeat measured 59.79 ms dashboard p95 at 10,000 observations. The earlier 102.61 ms result remains a reproducible workload record. Sustained and mixed-tenant production traffic still needs staging measurements. [Measured load](PERFORMANCE_OPTIMIZATION_REPORT.md)
+- The second fresh synthetic Ollama sample passed 3/4 with one missed diagnosis through abstention. Low-latency model responses still need human causal review. Operational metrics cover recorded timings, retries, classified terminal failures and token usage. Dedicated statistical anomaly detection and provider cost estimation remain open. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- GitHub Actions verified Redis outage readiness and reconnect in the isolated container stack. Hosted credentials, public TLS and managed backups remain outstanding. Chromium and axe provide the verified browser coverage. Firefox, WebKit and screen readers were unavailable. [Deployment](DEPLOYMENT.md)
+
 ## 9 December 2026
 
 - GitHub Actions verified the containerized demo and storage across a restart with MongoDB 7.0.48. The workstation has a Compose executable and no local Docker engine. Hosted TLS, managed data restores, external GitHub delivery and hosted providers still need credentials and staging. [Deployment](DEPLOYMENT.md)
 - Demo remediation can append a fixed set of simulated healthy requests. The detector can continue to report a fault while older failures remain in its window. An operator still records resolution. Production remediation and rollback are outside the implemented action.
 - Trace Explorer reads structured spans recorded through the telemetry SDK. OpenTelemetry export remains optional and direct OTLP import and a causal critical path remain open. Impact uses declared edges and bounded observed parent-child edges. Observed service failures and possible impact have separate labels. [Tracing](TRACING.md)
 - Replay limits telemetry to 1,200 retained requests and a six-hour incident window. It uses persisted timestamps and legacy lifecycle details where recoverable. Very old or unrecorded states can be unavailable. Audit-derived decisions are scoped to administrators.
-- Dedicated statistical anomaly detection and expanded operational AI queue, timeout and cost dashboards remain open. Existing rule detection, SLO burn alerts, provider labels, abstention and citation metrics continue to work. [AI engineering](AI_ENGINEERING.md)
+- At the 9 December checkpoint, the evaluation view recorded provider labels, abstention and citations. Existing rule detection and SLO burn alerts were available. [AI engineering](AI_ENGINEERING.md)
 
 ## 8 December 2026
 

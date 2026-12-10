@@ -308,9 +308,15 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(
     page.getByRole("heading", { name: "Investigation evaluation", exact: true }),
   ).toBeVisible();
+  const operations = page.getByRole("region", { name: "Investigation evaluation results" });
   await expect(
-    page.getByRole("region", { name: "Investigation evaluation results" }),
-  ).toContainText("deterministic");
+    operations.getByRole("columnheader", { name: "Mean queue wait / duration" }),
+  ).toBeVisible();
+  const deterministic = operations.getByRole("row").filter({ hasText: "deterministic" });
+  await expect(deterministic.getByRole("cell").nth(6)).toHaveText(/^\d+ ms \/ \d+ ms$/);
+  await expect(deterministic.getByRole("cell").last()).toHaveText("— / —");
+  await operations.scrollIntoViewIfNeeded();
+  await screenshot(page, "ai-operations-1440");
   const benchmarks = page.getByRole("region", { name: "Synthetic evaluation benchmarks" });
   const heldOut = benchmarks.getByRole("row").filter({ hasText: "release sample (8 cases)" });
   await expect(heldOut).toContainText("qwen2.5-coder:7b");

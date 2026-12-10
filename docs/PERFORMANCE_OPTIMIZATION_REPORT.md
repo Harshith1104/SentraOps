@@ -1,5 +1,21 @@
 # Performance optimization report
 
+## 10 December 2026 release verification
+
+The compiled local harness used the same simulated tenants, four ingest clients, eight concurrent readers and 120 dashboard requests as the prior run. Both 10,000-observation cases used the same database and workload code in fresh workspaces. The Ollama case paired the load with a live checkout investigation.
+
+| Workload               | Stored |      p50 |      p95 |      p99 | HTTP errors |
+| ---------------------- | -----: | -------: | -------: | -------: | ----------: |
+| Idle, 800              |    800 | 16.25 ms | 24.05 ms | 25.19 ms |           0 |
+| Idle, 10,000           | 10,000 | 43.12 ms | 54.29 ms | 54.59 ms |           0 |
+| Ollama overlap, 10,000 | 10,000 | 51.63 ms | 59.79 ms | 59.88 ms |           0 |
+
+The Nvidia sampler recorded 378 MiB GPU memory before Ollama and a peak of 5,168 MiB during the live workflow. GPU utilization reached 100%. The model runner used up to 1,302 MiB working set and accrued 12.17 CPU seconds between its first and last process samples. A prior local API-only load captured 2.578 CPU seconds across 3.204 seconds of wall time, with RSS moving from 131.5 to 344 MiB. These are local snapshots with different sampling scopes. They do not isolate model contention from other causes.
+
+The previous 102.61 ms overlap remains part of the measured range. The repeat fell within the target without changing dashboard queries, caching or model behavior. Database explain already found indexed capped reads. Frontend traces observed one or two live dashboard reads and the existing workspace event coalescing remains in place. These results do not justify adding stale read caches or changing exact aggregation.
+
+The final built landing page transferred **122,130 encoded JavaScript bytes** in one request. Unthrottled Chromium with the cache disabled measured 124 ms LCP and zero layout shift on that page.
+
 ## Engineering expansion · 9 December 2026
 
 The native compiled stack used the existing load harness with a fresh simulated workspace per run, four ingestion clients and eight dashboard readers across 120 reads. The matched pairs used the same Windows/WSL machine and query mix. The provider overlap intentionally used shared local resources.

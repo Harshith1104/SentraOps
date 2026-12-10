@@ -435,6 +435,8 @@ export const Investigations = model<
     state: string;
     startedAt?: Date;
     finishedAt?: Date;
+    attempts?: number;
+    failure?: "provider_http" | "provider_timeout" | "configuration" | "invalid_output" | "other";
     mode?: string;
     evidence?: Evidence[];
     tools?: ToolActivity[];
@@ -456,6 +458,8 @@ export const Investigations = model<
     state: required,
     startedAt: Date,
     finishedAt: Date,
+    attempts: Number,
+    failure: String,
     mode: String,
     evidence: [mixed],
     tools: [mixed],

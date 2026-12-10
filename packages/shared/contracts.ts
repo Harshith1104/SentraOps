@@ -168,6 +168,7 @@ export const investigationVerification = z.object({
 export interface InvestigationEvaluationSummary {
   configuration: string;
   mode: string;
+  model: string | null;
   total: number;
   completed: number;
   failed: number;
@@ -175,6 +176,12 @@ export interface InvestigationEvaluationSummary {
   excerptChecked: number;
   rejectedHypotheses: number;
   averageMs: number | null;
+  averageQueueMs: number | null;
+  inputTokens: number | null;
+  outputTokens: number | null;
+  retries: number | null;
+  providerFailures: number;
+  providerTimeouts: number;
 }
 export const evaluationBenchmarkSchema = z.object({
   id: z.string().max(100),

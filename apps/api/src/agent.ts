@@ -104,10 +104,14 @@ export function verifyReport(report: z.infer<typeof reportSchema>, evidence: Evi
     throw new HttpError(502, "Investigation requires direct operational evidence.");
   return report;
 }
-export async function investigate(orgId: string, investigationId: string) {
+export async function investigate(orgId: string, investigationId: string, attempt: number) {
   const record = await Investigations.findOneAndUpdate(
     { orgId, _id: investigationId, state: { $in: ["queued", "running"] } },
-    { $set: { state: "running", mode: env.AI_PROVIDER }, $min: { startedAt: new Date() } },
+    {
+      $set: { state: "running", mode: env.AI_PROVIDER },
+      $min: { startedAt: new Date() },
+      $max: { attempts: attempt },
+    },
     { new: true },
   ).lean();
   if (!record) {

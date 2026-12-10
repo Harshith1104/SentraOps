@@ -65,6 +65,11 @@ try {
   await page.getByRole("dialog").waitFor();
   await audit("Light replay inspector");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Run investigation", exact: true }).click();
+  await page.getByText("Deterministic evidence analysis", { exact: true }).waitFor();
+  await nav.getByRole("link", { name: "AI Investigations", exact: true }).click();
+  await page.getByRole("region", { name: "Investigation evaluation results" }).waitFor();
+  await audit("Light investigation evaluation");
   await nav.getByRole("link", { name: "Overview", exact: true }).click();
   await page.setViewportSize({ width: 320, height: 720 });
   await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();

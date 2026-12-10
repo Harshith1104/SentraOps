@@ -47,13 +47,30 @@ export const env = schema.parse({
     process.env.JWT_SECRET ??
     (stage !== "production" ? randomBytes(48).toString("hex") : undefined),
 });
-if (
-  stage === "production" &&
-  [env.JWT_SECRET, env.AI_SHARED_SECRET].some((secret) => /^(replace-|sentraops-)/.test(secret))
-) {
-  throw new Error("Set independent production secrets.");
-}
 export const origins = env.WEB_ORIGINS.split(",").map((value) => value.trim());
+if (stage === "production") {
+  const secrets = [env.JWT_SECRET, env.AI_SHARED_SECRET, env.WEBHOOK_ENCRYPTION_SECRET].filter(
+    (value): value is string => value !== undefined,
+  );
+  if (
+    new Set(secrets).size !== secrets.length ||
+    secrets.some((value) => /^(replace-|sentraops-)/.test(value))
+  )
+    throw new Error("Set independent production secrets.");
+  const loopback = new Set(["127.0.0.1", "localhost", "[::1]"]);
+  const nativeLoopback = loopback.has(env.HOST) && env.TRUST_PROXY === "false";
+  if (
+    origins.some((origin) => {
+      const parsed = URL.parse(origin);
+      return (
+        parsed?.origin !== origin ||
+        (parsed.protocol !== "https:" &&
+          !(nativeLoopback && parsed.protocol === "http:" && loopback.has(parsed.hostname)))
+      );
+    })
+  )
+    throw new Error("Set WEB_ORIGINS to exact HTTPS origins for production.");
+}
 export const isProduction = stage === "production";
 export const aiTimeoutMs =
   ((env.AI_TIMEOUT_SECONDS ?? (env.AI_PROVIDER === "ollama" ? 75 : 22)) + 10) * 1000;

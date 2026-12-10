@@ -42,6 +42,8 @@ The assistant stores threads per workspace and user and displays the latest 30 c
 
 ## Evaluation
 
+The tenant-scoped operational table groups the latest 1,000 investigations by configuration, provider and model. It shows queue wait and elapsed execution from existing timestamps and provider token totals where present. New worker runs record retries and terminal provider error categories, including timeouts. Live failures remain explicit. The current pipeline has no silent deterministic fallback and older records can lack operational fields. Synthetic evaluations remain in their own table.
+
 The 9 December frozen run adds a fresh four-case result to the existing **AI Investigations** benchmark table. The read-only service health tool can use the bounded Impact graph to select scoped neighboring services. Evaluation fixtures and live workspace runs are recorded separately. [Latest results and reproduction](AI_EVALUATION_RESULTS.md)
 
 ```sh

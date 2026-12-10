@@ -1,5 +1,17 @@
 # SentraOps final delivery report
 
+## Final verification · 10 December 2026
+
+The compiled flagship workflow covered all six modules in one isolated demo. It checked registered health, the availability objective before and after the incident, a tenant-scoped waterfall and its related incident link, direct and transitive impact, the recorded deployment comparison, the cited runbook, and approval and storage of 32 healthy requests. It then resolved and replayed the incident and checked analytics and audit history. The walkthrough exercises the same routes covered by the individual tests further down.
+
+**Release gate.** 78 automated tests passed across 33 unit, 12 live integration, 8 Chromium and 25 Python checks. The separate deterministic evaluation passed 5/5. Lint, formatting, typecheck and both production builds passed. npm and Python audits found zero known vulnerabilities. Chromium exercised five viewport widths with dark and light themes. axe reported zero violations across 11 sampled views. Mobile Lighthouse performance was 96 on the expansion build.
+
+The verified 10,000-observation dashboard p95 was **54.29 ms idle** and **59.79 ms during local inference**. The prior **102.61 ms** overlap remains part of the measured range. All benchmark observations were stored. The worker detected a different simulated fault within **324 ms** while the model ran. [Matched runs and resource samples](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+The latest frozen hybrid sample passed **3/4** additional synthetic mechanisms at **1.893 s p95**. All four results had valid citations and structure. One incorrect abstention kept coverage at 3/4. There were no provider failures, timeouts or fallbacks in the sample. The operational table now shows recorded queue wait, duration, retry and classified failure counts, and provider tokens alongside the existing historical benchmark table. [Evaluation and model limits](AI_EVALUATION_RESULTS.md) · [Investigation dashboard capture](screenshots/expansion/ai-operations-1440.png)
+
+The release configuration enforces independent production secrets and exact public HTTPS origins. Both GitHub jobs on `9d0e666` passed. The container job confirmed Redis outage readiness, recovery and recorded state after restart. Local Docker execution and public hosting remain outside the verified environment. [GitHub Actions run](https://github.com/Harshith1104/SentraOps/actions/runs/48489268815) · [Hosted setup and prerequisites](DEPLOYMENT.md)
+
 ## Engineering expansion · 9 December 2026
 
 Sentra Command retains its operational status strip, service topology, keyboard search, evidence inspector, three-column investigation workspace and responsive layout. The six engineering additions fit the existing workspace.

@@ -12,7 +12,7 @@ docker compose down
 
 Named volumes retain MongoDB, Redis, Prometheus, and Grafana data across restarts. Core services start after MongoDB, Redis, and AI readiness. Nginx exposes the SPA and same-origin API, with upgrade headers for Socket.IO. The web, Node, and Python runtime images run without root. Set `COMPOSE_OTEL_TRACES_ENDPOINT=http://otel:4318/v1/traces` for the collector profile.
 
-GitHub Actions built and ran the containerized demo, then confirmed that observations, the completed investigation and resolution survived a restart. The local Windows Docker daemon endpoint was unavailable. To reproduce the container run on a machine with Docker, use a fresh project name and unused loopback ports.
+GitHub Actions built and ran the containerized demo, confirmed the API and worker reported unavailable during a Redis outage, and verified readiness after Redis reconnected. Observations, the completed investigation and resolution survived the container restart. The local Windows Docker daemon endpoint was unavailable. To reproduce on a machine with Docker, use a fresh project name and unused loopback ports.
 
 ```powershell
 $env:WEB_HOST_PORT = '15173'

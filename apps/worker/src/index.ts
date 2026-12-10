@@ -17,7 +17,7 @@ import {
 import { investigate } from "../../api/src/agent.js";
 import { tickDemo } from "../../api/src/demo.js";
 import { detect } from "../../api/src/detection.js";
-import { indexDocument } from "../../api/src/knowledge.js";
+import { indexDocument, InvestigationProviderError } from "../../api/src/knowledge.js";
 import {
   broadcast,
   closeRuntime,
@@ -133,7 +133,7 @@ const worker = new Worker(
         break;
       case "investigate": {
         const { investigationId } = scope.extend({ investigationId: id }).parse(job.data);
-        await investigate(orgId, investigationId);
+        await investigate(orgId, investigationId, job.attemptsMade + 1);
         break;
       }
       case "notify": {
@@ -164,7 +164,7 @@ const aiWorker = new Worker(
   async (job) => {
     if (job.name !== "investigate") throw new Error("Unknown AI job type");
     const { orgId, investigationId } = scope.extend({ investigationId: id }).parse(job.data);
-    await investigate(orgId, investigationId);
+    await investigate(orgId, investigationId, job.attemptsMade + 1);
   },
   { connection, concurrency: 1, lockDuration: 60000 },
 );
@@ -180,9 +180,16 @@ function recordFailure(job: Job | undefined, error: Error) {
   void (async () => {
     const { orgId } = scope.parse(job.data);
     if (job.name === "investigate") {
+      const investigationId = id.parse(job.data.investigationId);
+      const failure =
+        error instanceof InvestigationProviderError
+          ? error.failure
+          : error.name === "TimeoutError"
+            ? "provider_timeout"
+            : "other";
       await Investigations.updateOne(
-        { orgId, _id: job.data.investigationId, state: { $in: ["queued", "running"] } },
-        { $set: { state: "failed", finishedAt: new Date() } },
+        { orgId, _id: investigationId, state: { $in: ["queued", "running"] } },
+        { $set: { state: "failed", finishedAt: new Date(), failure } },
       );
       await broadcast(orgId, "incidents");
     }

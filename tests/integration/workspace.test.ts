@@ -528,6 +528,22 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
       return value?.state === "completed" ? value : undefined;
     });
     expect(investigation.mode).toBe("deterministic");
+    const measuredRuns = (
+      await client.get(org("/investigation-evaluations")).set(auth()).expect(200)
+    ).body;
+    expect(measuredRuns).toContainEqual(
+      expect.objectContaining({
+        configuration: "hybrid",
+        mode: "deterministic",
+        model: null,
+        averageQueueMs: expect.any(Number),
+        retries: 0,
+        providerFailures: 0,
+        providerTimeouts: 0,
+        inputTokens: null,
+        outputTokens: null,
+      }),
+    );
     expect(investigation.configuration).toBe("hybrid");
     expect(investigation.verification?.method).toBe("citation-scope");
     expect(investigation.tools).toHaveLength(8);

@@ -51,6 +51,7 @@ incidentRouter.get("/investigation-evaluations", async (req, res) => {
         _id: {
           configuration: { $ifNull: ["$configuration", "agentic"] },
           mode: { $ifNull: ["$mode", "unreported"] },
+          model: { $ifNull: ["$model", null] },
         },
         total: { $sum: 1 },
         completed: { $sum: { $cond: [{ $eq: ["$state", "completed"] }, 1, 0] } },
@@ -63,6 +64,33 @@ incidentRouter.get("/investigation-evaluations", async (req, res) => {
         },
         rejectedHypotheses: { $sum: "$verification.rejectedHypotheses" },
         averageMs: { $avg: "$elapsedMs" },
+        averageQueueMs: {
+          $avg: {
+            $cond: [
+              { $gte: ["$startedAt", "$createdAt"] },
+              { $subtract: ["$startedAt", "$createdAt"] },
+              null,
+            ],
+          },
+        },
+        inputTokens: { $sum: "$inputTokens" },
+        outputTokens: { $sum: "$outputTokens" },
+        inputUsage: { $sum: { $cond: [{ $isNumber: "$inputTokens" }, 1, 0] } },
+        outputUsage: { $sum: { $cond: [{ $isNumber: "$outputTokens" }, 1, 0] } },
+        runsWithAttempts: { $sum: { $cond: [{ $isNumber: "$attempts" }, 1, 0] } },
+        retries: {
+          $sum: { $cond: [{ $gt: ["$attempts", 1] }, { $subtract: ["$attempts", 1] }, 0] },
+        },
+        providerFailures: {
+          $sum: {
+            $cond: [
+              { $in: ["$failure", ["provider_http", "configuration", "invalid_output"]] },
+              1,
+              0,
+            ],
+          },
+        },
+        providerTimeouts: { $sum: { $cond: [{ $eq: ["$failure", "provider_timeout"] }, 1, 0] } },
       },
     },
     {
@@ -70,6 +98,7 @@ incidentRouter.get("/investigation-evaluations", async (req, res) => {
         _id: 0,
         configuration: "$_id.configuration",
         mode: "$_id.mode",
+        model: "$_id.model",
         total: 1,
         completed: 1,
         failed: 1,
@@ -77,9 +106,15 @@ incidentRouter.get("/investigation-evaluations", async (req, res) => {
         excerptChecked: 1,
         rejectedHypotheses: 1,
         averageMs: 1,
+        averageQueueMs: 1,
+        inputTokens: { $cond: [{ $gt: ["$inputUsage", 0] }, "$inputTokens", null] },
+        outputTokens: { $cond: [{ $gt: ["$outputUsage", 0] }, "$outputTokens", null] },
+        retries: { $cond: [{ $gt: ["$runsWithAttempts", 0] }, "$retries", null] },
+        providerFailures: 1,
+        providerTimeouts: 1,
       },
     },
-    { $sort: { configuration: 1, mode: 1 } },
+    { $sort: { configuration: 1, mode: 1, model: 1 } },
   ]).option({ maxTimeMS: 3000 });
   res.json(results);
 });

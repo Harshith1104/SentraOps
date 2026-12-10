@@ -1,5 +1,24 @@
 [
   {
+    "id": "handover-fresh-hybrid",
+    "date": "2026-12-10",
+    "dataset": "Fresh synthetic holdout continuation (4 mechanism cases)",
+    "configuration": "Evidence-verified hybrid",
+    "provider": "ollama",
+    "model": "qwen2.5-coder:7b",
+    "status": "complete",
+    "attempted": 4,
+    "cases": 4,
+    "passed": 3,
+    "answered": 3,
+    "abstained": 0,
+    "validCitations": 4,
+    "failed": 0,
+    "p95Ms": 1893.028,
+    "recallAt4": null,
+    "mrr": null
+  },
+  {
     "id": "expansion-fresh-hybrid",
     "date": "2026-12-09",
     "dataset": "Fresh synthetic holdout (4 mechanism cases)",

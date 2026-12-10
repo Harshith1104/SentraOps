@@ -1,5 +1,17 @@
 # Investigation evaluation results
 
+## 10 December 2026 release verification
+
+The unchanged Ollama hybrid configuration passed **3/4** fresh synthetic mechanism cases at positions 25, 27, 29 and 32. It answered three correctly and abstained on the connection-pool case with mixed trace and release timing. All four outputs had valid structure and citations. There were no provider failures, timeouts or fallbacks. Nearest-rank p95 was **1.893 s**, with 1,087 input and 97 output tokens. All four cases expected a mechanism, so this sample included zero expected abstentions. It used the same pipeline fingerprint `1bb9973f6448`.
+
+The prior CPU-cap miss at position 26 reproduced as a development run. The supplied log records Linux quota throttling and leaves its code-level trigger open. The model selected no supporting observation even though the operational mechanism was present. The new missed case also supplied a direct observation and a distractor in one log. These results indicate a coverage limitation in source selection. The model pipeline remained frozen.
+
+The separate compiled Ollama workflow took **11.379 s**, persisted its report, and stored and detected a separate simulated fault in **324 ms** while AI was running. The 10,000-observation load finished during the investigation. Cancellation and its replacement remained cancelled with no report. [Matched workloads](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+```powershell
+.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --dataset tests/ai-evaluation/heldout-release.json --case 25 --case 27 --case 29 --case 32 --output .runtime/handover-fresh-hybrid.json
+```
+
 ## 9 December 2026 verification
 
 On the existing frozen pipeline `1bb9973f6448`, the deterministic comparison again passed **5/5** with 4/4 expected mechanisms and 1/1 appropriate abstention. The live Ollama hybrid passed **3/4** fresh mechanism cases at positions 24, 26, 28 and 31. It answered three correctly and abstained on the CPU-cap case. All four responses had valid structure and citations. There were zero provider failures, timeouts or fallbacks, 1,078 input tokens, 97 output tokens and 1.674 s p95. This sample contained no expected abstentions. The earlier compact release sample below keeps its two abstention checks and separate denominator.

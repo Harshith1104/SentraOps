@@ -6,14 +6,14 @@ Open the workspace UI and choose **Explore live demo**. Signed-in users can also
 
 For the full handover workflow, create an account, create a workspace, and register a regular application and service first. Connect the optional standalone sample to that service to confirm SDK ingestion. Then open the separate simulated workspace from **Demo Lab** and run the incident workflow below.
 
-1. On **Overview**, confirm that requests appear and the live-update indicator is active. Use the time, environment, application and service filters to inspect the telemetry.
+1. On **Overview**, confirm that requests appear and live updates are active. In **Applications**, open **Commerce Platform** and check the registered inventory service. In **Reliability**, open **Inventory request availability** to establish the starting budget.
 2. In **Deployments**, record a deployment for `inventory-db · production` and call it `simulated-inventory-release`.
 3. In **Demo Lab**, select **Trigger database timeout** and wait until the simulated observations are stored. Reopen the deployment to inspect its comparison and open the telemetry chart.
-4. In **Reliability**, open **Inventory request availability**. Check the number of observed requests, how much of the budget remains and the burn windows. In **Traces**, filter by `Error`, open a recorded trace and inspect the span and correlated logs.
+4. Reopen the inventory objective and inspect the observed requests, budget and burn windows. In **Traces**, select `inventory-db` and **Failed**. Open a recorded trace, inspect the span and correlated logs, and follow the related incident.
 5. In **Incidents**, open **Database connectivity failure** for `inventory-db`. Open **Potential blast radius** to see direct and transitively dependent services. Return to the incident, acknowledge it and run an investigation.
 6. Inspect **Tool activity**, open the cited observation and review the report. In **Demo remediation**, propose the fixed action, validate it, then approve it as the demo owner. Wait for **Healthy requests verified**.
 7. Add a resolution note and resolve the incident. Open **Replay** and move between the failure, deployment, investigation, approval, recovery and resolution. Use **Inspect event** to open recorded details and sources.
-8. Inspect the postmortem, Analytics resolution history and **Audit Logs**. The successful action audit records the same recovery visible in Replay.
+8. Inspect the postmortem, Analytics resolution history and **Audit Logs**. The successful action audit records the same recovery visible in Replay. Open **AI Investigations** to compare the separate stored operational measurements and synthetic benchmarks.
 
 The recovery action verifies 32 newly stored healthy requests. The rolling detector can remain degraded while earlier failures are still in its window. Wait for that window to clear before resolving if you want Replay to include **Signal recovered**. The standard database window is 120 seconds and scheduled re-evaluation runs every 30 seconds. Deterministic evidence analysis is labelled in the report and works without provider credentials.
 

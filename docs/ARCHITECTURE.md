@@ -23,6 +23,8 @@ flowchart TB
 
 **Delivery.** Redis carries durable jobs and lightweight live invalidation messages. Those messages contain a topic and tenant identifier. Each API instance checks the connected membership and session, then emits a topic. RTK Query refetches authoritative REST data. Time-based polling covers disconnects and reconnect gaps.
 
+**Investigation measurements.** The worker records first start, finishing time and attempts on the investigation. The bounded evaluation query aggregates available timing, terminal failure categories and reported usage by configuration, provider and model within the workspace. Historical fixture results stay separate from live operational measurements.
+
 **Dashboard reads.** Express aggregates active incident counts by severity and joins recent investigation metadata to a tenant-scoped incident. The API returns titles, services, dates and states for the feed. The report and its evidence stay on their existing scoped routes.
 
 **Signals.** The API exports aggregate process and request metrics on a private interface. FastAPI publishes investigation duration and outcomes. A preloaded Node OpenTelemetry SDK instruments HTTP and exports OTLP traces when configured. Product telemetry and platform health are separate data paths. [Collector configuration](https://opentelemetry.io/docs/collector/configuration/)

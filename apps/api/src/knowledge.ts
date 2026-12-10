@@ -18,6 +18,12 @@ const investigationFailureMessages = {
   invalid_output: "AI provider output did not pass investigation validation.",
 };
 
+export class InvestigationProviderError extends HttpError {
+  constructor(public readonly failure: keyof typeof investigationFailureMessages) {
+    super(502, investigationFailureMessages[failure]);
+  }
+}
+
 export async function aiRequest(
   path: "/investigate" | "/plan" | "/assistant" | "/embed" | "/extract",
   data: unknown,
@@ -35,8 +41,7 @@ export async function aiRequest(
   if (!response.ok) {
     if (path === "/investigate" && response.status === 502) {
       const result = investigationFailure.safeParse(await response.json().catch(() => null));
-      if (result.success)
-        throw new HttpError(502, investigationFailureMessages[result.data.detail.code]);
+      if (result.success) throw new InvestigationProviderError(result.data.detail.code);
     }
     throw new HttpError(
       response.status === 422 ? 422 : 502,

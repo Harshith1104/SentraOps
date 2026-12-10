@@ -1045,7 +1045,7 @@ function EvaluationDashboard() {
   return (
     <Panel
       title="Investigation evaluation"
-      subtitle="Latest 1,000 workspace runs. Operational outcomes require independent ground truth to measure root cause accuracy."
+      subtitle="Latest 1,000 workspace runs. Provider failures and timeouts count classified terminal failures. Timing, retries and tokens use recorded values."
       className="section-gap"
     >
       {data.error ? (
@@ -1062,30 +1062,46 @@ function EvaluationDashboard() {
           <table>
             <thead>
               <tr>
-                <th>Configuration / provider</th>
+                <th>Configuration / provider / model</th>
                 <th>Runs</th>
                 <th>Completed</th>
                 <th>Failed</th>
                 <th>Abstained</th>
-                <th>Excerpt checked</th>
-                <th>Withheld hypotheses</th>
-                <th>Mean duration</th>
+                <th>Evidence verification</th>
+                <th>Mean queue wait / duration</th>
+                <th>Retries</th>
+                <th>Provider errors / timeouts</th>
+                <th>Tokens in / out</th>
               </tr>
             </thead>
             <tbody>
               {data.data.map((item) => (
-                <tr key={item.configuration + item.mode}>
+                <tr key={JSON.stringify([item.configuration, item.mode, item.model])}>
                   <td>
                     {titleCase(item.configuration)}
                     <small>{item.mode}</small>
+                    {item.model && <small>{item.model}</small>}
                   </td>
                   <td>{item.total}</td>
                   <td>{item.completed}</td>
                   <td>{item.failed}</td>
                   <td>{item.abstained}</td>
-                  <td>{item.excerptChecked}</td>
-                  <td>{item.rejectedHypotheses}</td>
-                  <td>{item.averageMs === null ? "—" : Math.round(item.averageMs) + " ms"}</td>
+                  <td>
+                    {item.excerptChecked} excerpt checked
+                    <small>{item.rejectedHypotheses} hypotheses withheld</small>
+                  </td>
+                  <td>
+                    {item.averageQueueMs === null ? "—" : Math.round(item.averageQueueMs) + " ms"} /{" "}
+                    {item.averageMs === null ? "—" : Math.round(item.averageMs) + " ms"}
+                  </td>
+                  <td>{item.retries ?? "—"}</td>
+                  <td>
+                    {item.providerFailures} / {item.providerTimeouts}
+                  </td>
+                  <td>
+                    {item.inputTokens?.toLocaleString() ?? "—"} /{" "}
+                    {item.outputTokens?.toLocaleString() ?? "—"}
+                  </td>
                 </tr>
               ))}
             </tbody>
