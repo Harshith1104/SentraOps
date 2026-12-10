@@ -1,5 +1,14 @@
 # SentraOps final delivery report
 
+## Cloud and AI expansion · 10 December 2026
+
+- **Cloud.** An always-on Linux host can run the existing Compose services behind Caddy. The preferred setup uses private MongoDB and Redis. Hosted resource and log limits are in Compose. CI verified a separate MongoDB backup restore, persisted worker results after restart, Redis reconnect and the production-mode demo restrictions. A public endpoint, DNS and TLS, private datastore credentials and operational ownership remain prerequisites. No billable infrastructure or provider was provisioned. [Deployment and restore commands](DEPLOYMENT.md)
+- **AI.** Hybrid synthesis can make one scoped follow-up for other attributed services. Existing read-only graph tools supply bounded dependency observations. RAG fuses version-filtered lexical and optional vector results. The local frozen model passed 15/20, with 20/20 valid structure and citations, all five appropriate abstentions, one incorrect abstention, and two of seven complete multi-fault results. Lexical Recall@4 was 1.00 and MRR was 0.75 over four queries. Live Atlas and hosted provider quality remain unverified. [AI results](AI_EVALUATION_RESULTS.md)
+- **Product.** Scoped OTLP/HTTP JSON persisted parent and child spans through an independent Node exporter. Adaptive latency is opt-in and integrates with existing detection, incidents and recovery. The Sentra Command investigation shows attributed services beside source-backed observations. The dedicated demo has a one-hour session and dedicated landing controls. [Adaptive rule capture](screenshots/expansion/adaptive-rule-1440.png) · [OTLP](TRACING.md)
+- **Verification.** The gate covers 37 unit, 14 integration, 8 Chromium and 29 Python tests, compiling both production builds and checking lint, formatting and types. npm and Python audits found zero known vulnerabilities. Axe found zero violations across 11 samples in Chromium. Local dashboard p95 was 23.52 ms at 800 observations and 59.64 ms at 10,000. Landing JavaScript was 122,197 encoded bytes. [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+The [Windows quick start](../README.md#windows-powershell) runs the app at port 5173. [Integrated demo](DEMO_GUIDE.md) · [Remaining limitations](KNOWN_ISSUES.md)
+
 ## Final verification · 10 December 2026
 
 The compiled flagship workflow covered all six modules in one isolated demo. It checked registered health, the availability objective before and after the incident, a tenant-scoped waterfall and its related incident link, direct and transitive impact, the recorded deployment comparison, the cited runbook, and approval and storage of 32 healthy requests. It then resolved and replayed the incident and checked analytics and audit history. The walkthrough exercises the same routes covered by the individual tests further down.

@@ -402,6 +402,14 @@ test("opens a measured reliability budget and configures a latency objective", a
   await page.getByRole("dialog").getByLabel("Target (%)").fill("99.9");
   await page.getByRole("button", { name: "Save revision" }).click();
   await expect(page.getByText("inventory-db · 24h rolling · Revision 2")).toBeVisible();
+  await page.goto("/settings?tab=rules");
+  await page.getByRole("button", { name: "Latency", exact: true }).click();
+  const rule = page.getByRole("dialog", { name: "Latency" });
+  await rule.getByLabel("Detection method").selectOption("adaptive");
+  await rule.getByLabel("Sensitivity").fill("4");
+  await rule.getByRole("button", { name: "Save rule" }).click();
+  await expect(page.getByRole("cell", { name: "Adaptive · 4", exact: true })).toBeVisible();
+  await screenshot(page, "adaptive-rule-1440");
 });
 test("filters recorded spans and opens the scoped waterfall and its inspector", async ({
   page,

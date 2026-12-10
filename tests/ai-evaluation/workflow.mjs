@@ -121,6 +121,7 @@ if (
 const result = {
   service: investigationService,
   state: record.state,
+  failure: record.failure,
   mode: record.mode,
   configuration: record.configuration,
   model: record.model,
@@ -134,7 +135,10 @@ const result = {
   benchmark: benchmarkResult,
   cancellation,
 };
-await writeFile(".runtime/ai-live-workflow.json", JSON.stringify(result, null, 2));
+await writeFile(
+  process.env.AI_WORKFLOW_OUTPUT ?? ".runtime/ai-live-workflow.json",
+  JSON.stringify(result, null, 2),
+);
 console.log(JSON.stringify(result, null, 2));
 if (
   record.state !== "completed" ||

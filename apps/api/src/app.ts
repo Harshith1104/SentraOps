@@ -20,6 +20,7 @@ import { incidentRouter } from "./incidents.js";
 import { knowledgeRouter } from "./knowledge.js";
 import { reliabilityRouter } from "./reliability.js";
 import { tracesRouter } from "./trace-explorer.js";
+import { otlpTraces } from "./otlp.js";
 import { impactRouter } from "./impact.js";
 import { deploymentImpactRouter } from "./deployment-impact.js";
 import { remediationsRouter } from "./remediations.js";
@@ -128,6 +129,7 @@ export function createApp() {
   });
   app.use("/api/v1/webhooks", webhooks);
   app.use("/api/v1/ingest", express.json({ limit: "600kb" }), ingestion);
+  app.use("/api/v1/ingest/otlp", otlpTraces);
   app.use(express.json({ limit: "3mb" }), cookieParser());
   app.use("/api/v1/auth", authRouter);
   if (env.PUBLIC_DEMO_ONLY !== "true") app.use("/api/v1/auth/github", githubAuth);

@@ -17,6 +17,7 @@ Sentra Command is the workspace for monitoring, triage and incident response. [S
 - Configurable monitoring rules, automatic incident grouping, investigation timelines, engineer review, and Markdown or JSON postmortems.
 - **Reliability** calculates availability and latency objectives, remaining error budgets and multi-window burn alerts from recorded requests.
 - **Trace** opens a recorded request waterfall and correlated logs. **Impact** shows direct and transitive dependents and separates potential blast radius from independently observed failures.
+- The trace intake accepts scoped OpenTelemetry HTTP/JSON exporters. An optional adaptive latency rule detects changes relative to a service's own recent history.
 - **Change** compares request health before and after a recorded release. **Resolve** verifies a human-approved demo recovery. **Replay** reconstructs the incident timeline at the selected event.
 - Eight read-only investigation tools with citation validation. The assistant retrieves tenant-owned telemetry, incidents, deployments, and runbooks.
 - Versioned Markdown, text, and text-based PDF knowledge sources. Local full-text retrieval works with regular MongoDB. Atlas Vector Search is optional.
@@ -157,9 +158,9 @@ For evaluation on PowerShell:
 .venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode deterministic
 ```
 
-Use `.venv/bin/python` on macOS or Linux. The 10 December loopback run measured 24.05 ms dashboard p95 at 800 observations and 54.29 ms at 10,000. The 10,000-observation run during local inference measured 59.79 ms, with zero HTTP errors in all three runs. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
+Use `.venv/bin/python` on macOS or Linux. The cloud candidate loopback run measured 23.52 ms dashboard p95 at 800 observations and 59.64 ms at 10,000, with zero HTTP errors. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
 
-The release gate passed 78 automated tests and a separate 5/5 deterministic evaluation. npm and Python audits found zero known vulnerabilities, and axe found zero violations across 11 sampled views. Open **AI Investigations** to see the resumable synthetic benchmarks and recorded workspace timing, retries and token usage. [Evaluation comparison and commands](docs/AI_EVALUATION_RESULTS.md) · [Investigation dashboard](docs/screenshots/expansion/ai-operations-1440.png) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
+The release gate passed 88 automated tests and a separate 5/5 deterministic evaluation. The frozen Ollama hybrid passed 15/20 synthetic cases with 20/20 valid citations. npm and Python audits found zero known vulnerabilities, and axe found zero violations across 11 sampled views. Open **AI Investigations** to see the synthetic benchmarks and recorded workspace timing, retries and token usage. [Evaluation and commands](docs/AI_EVALUATION_RESULTS.md) · [Adaptive latency](docs/screenshots/expansion/adaptive-rule-1440.png) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
 
 ## Engineering notes
 

@@ -10,7 +10,7 @@ export const traceSpan = z
     name: z.string().trim().min(1).max(140),
     endTimestamp: z.iso.datetime({ offset: true }),
     status: spanStatus,
-    kind: z.enum(["server", "client", "internal"]),
+    kind: z.enum(["server", "client", "internal", "producer", "consumer"]),
   })
   .strict();
 export type TraceSpan = z.infer<typeof traceSpan>;

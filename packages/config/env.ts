@@ -22,6 +22,7 @@ const schema = z.object({
     (value) => value || undefined,
     z.coerce.number().int().min(5).max(120).optional(),
   ),
+  AI_WORKSPACE_LIVE_REQUESTS_PER_HOUR: z.coerce.number().int().min(1).max(600).default(60),
   DEMO_ENABLED: z.enum(["true", "false"]).default(stage === "production" ? "false" : "true"),
   PUBLIC_DEMO_ONLY: z.enum(["true", "false"]).default("false"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(4),
@@ -51,9 +52,13 @@ export const env = schema.parse({
 export const origins = env.WEB_ORIGINS.split(",").map((value) => value.trim());
 if (
   env.PUBLIC_DEMO_ONLY === "true" &&
-  (env.AI_PROVIDER !== "deterministic" || env.DEMO_ENABLED !== "true")
+  (env.AI_PROVIDER !== "deterministic" ||
+    env.DEMO_ENABLED !== "true" ||
+    Boolean(process.env.EMBEDDING_MODEL?.trim()))
 )
-  throw new Error("A dedicated public demo requires demo mode and deterministic investigations.");
+  throw new Error(
+    "A dedicated public demo requires demo mode, deterministic investigations and local indexing.",
+  );
 if (stage === "production") {
   const secrets = [env.JWT_SECRET, env.AI_SHARED_SECRET, env.WEBHOOK_ENCRYPTION_SECRET].filter(
     (value): value is string => value !== undefined,

@@ -26,27 +26,48 @@ def write_json(path, value):
 
 
 def rescore(row, fixture, configuration):
-    row = {**row, "expectsMechanism": fixture["expected"] is not None}
+    strict = "expectedMechanisms" in fixture
+    expected = fixture.get("expectedMechanisms")
+    if expected is None:
+        expected = [{"phrase": fixture["expected"], "supports": fixture["supports"]}] if fixture["expected"] else []
+    row = {**row, "expectsMechanism": bool(expected), "expectedMechanisms": len(expected)}
     if "report" not in row:
         return row
     report = row["report"]
-    expected = fixture["expected"]
-    matched = [
-        hypothesis for hypothesis in report["hypotheses"]
-        if expected and expected.casefold() in
-        (hypothesis["title"] + " " + hypothesis["explanation"]).casefold()
+    hypotheses = report["hypotheses"]
+    options = [
+        [index for index, hypothesis in enumerate(hypotheses)
+         if expected_item["phrase"].casefold() in
+         (hypothesis["title"] + " " + hypothesis["explanation"]).casefold()
+         and set(expected_item["supports"]).issubset(hypothesis["supporting"])]
+        for expected_item in expected
     ]
+    assignments = {}
+
+    def assign(mechanism, tried):
+        for hypothesis in options[mechanism]:
+            if hypothesis in tried:
+                continue
+            tried.add(hypothesis)
+            if hypothesis not in assignments or assign(assignments[hypothesis], tried):
+                assignments[hypothesis] = mechanism
+                return True
+        return False
+
+    for mechanism in range(len(options)):
+        assign(mechanism, set())
     row["answered"] = report["status"] == "investigated"
     row["abstained"] = report["status"] == "insufficient_evidence"
-    row["mechanismMatch"] = row["answered"] and bool(matched)
-    row["expectedEvidence"] = not fixture["supports"] or any(
-        set(fixture["supports"]).issubset(hypothesis["supporting"]) for hypothesis in matched
-    )
+    row["matchedMechanisms"] = len(assignments)
+    row["mechanismMatch"] = row["answered"] and bool(expected) and len(assignments) == len(expected)
+    row["expectedEvidence"] = len(assignments) == len(expected)
+    if strict:
+        row["unmatchedHypotheses"] = len(hypotheses) - len(assignments)
     row["expectedRunbookIncluded"] = (
-        configuration == "standalone" or not fixture["runbook"] or fixture["runbook"] in report["runbooks"]
+        configuration == "standalone" or not fixture.get("runbook") or fixture["runbook"] in report["runbooks"]
     )
     row["passed"] = row["validCitations"] and row["expectedRunbookIncluded"] and (
-        row["mechanismMatch"] and row["expectedEvidence"] if expected else row["abstained"]
+        row["mechanismMatch"] and not row.get("unmatchedHypotheses") if expected else row["abstained"]
     )
     return row
 
@@ -62,6 +83,11 @@ def summarize(rows):
         "correctAnswered": sum(bool(row.get("passed")) for row in answered),
         "positiveCases": len(positive),
         "correctMechanisms": sum(bool(row.get("passed")) for row in positive),
+        "expectedMechanisms": sum(row["expectedMechanisms"] for row in rows),
+        "matchedMechanisms": sum(row.get("matchedMechanisms", 0) for row in rows),
+        "multiFaultCases": sum(row["expectedMechanisms"] > 1 for row in rows),
+        "multiFaultPassed": sum(row["expectedMechanisms"] > 1 and bool(row.get("passed")) for row in rows),
+        "unmatchedHypotheses": sum(row.get("unmatchedHypotheses", 0) for row in rows),
         "abstentionCases": len(rows) - len(positive),
         "appropriateAbstentions": sum(bool(row.get("abstained")) and not row["expectsMechanism"] for row in rows),
         "incorrectAbstentions": sum(bool(row.get("abstained")) for row in positive),
@@ -71,6 +97,7 @@ def summarize(rows):
         "timeouts": sum(row.get("error") in ("TimeoutException", "ReadTimeout") or
                         row.get("failureCode") == "provider_timeout" for row in rows),
         "fallbacks": 0,
+        "p50Ms": latencies[math.ceil(len(latencies) * .5) - 1] if latencies else None,
         "p95Ms": latencies[math.ceil(len(latencies) * .95) - 1] if latencies else None,
         "inputTokens": sum(row["inputTokens"] for row in rows if "inputTokens" in row) if any("inputTokens" in row for row in rows) else None,
         "outputTokens": sum(row["outputTokens"] for row in rows if "outputTokens" in row) if any("outputTokens" in row for row in rows) else None,

@@ -90,6 +90,12 @@ route("post", "/ingest/telemetry", "Queue telemetry using a scoped ingestion key
   accepted: "202",
   body: "TelemetryBatch",
 });
+route(
+  "post",
+  "/ingest/otlp/v1/traces",
+  "Queue OTLP/HTTP JSON spans using a scoped ingestion key",
+  {},
+);
 route("post", "/webhooks/github/{appId}", "Accept a signed GitHub deployment or push", {
   auth: false,
   accepted: "204",

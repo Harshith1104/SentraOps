@@ -147,19 +147,51 @@ export function retrievalTerms(text: string, maxTerms = 14) {
     .slice(0, maxTerms)
     .join(" ");
 }
+type RetrievalChunk = {
+  _id: string;
+  documentId: string;
+  version: number;
+  title: string;
+  text: string;
+};
+
+export function fuseSearchResults<T extends { _id: string }>(lexical: T[], vector: T[]) {
+  const ranked = new Map<string, { item: T; score: number }>();
+  for (const results of [lexical, vector]) {
+    const seen = new Set<string>();
+    results.forEach((item, index) => {
+      if (seen.has(item._id)) return;
+      seen.add(item._id);
+      const previous = ranked.get(item._id);
+      ranked.set(item._id, { item, score: (previous?.score ?? 0) + 1 / (20 + index + 1) });
+    });
+  }
+  return [...ranked.values()].sort((a, b) => b.score - a.score).map(({ item }) => item);
+}
+
 export async function retrieve(orgId: string, query: string, limit = 8, tag?: string) {
   const terms = retrievalTerms(query);
   const filter = { orgId, ...(tag ? { tags: tag } : {}) };
-  let mode = "lexical";
-  let chunks: { _id: string; documentId: string; version: number; title: string; text: string }[] =
-    [];
-  if (process.env.ATLAS_VECTOR_INDEX) {
+  const index = process.env.ATLAS_VECTOR_INDEX;
+  const lexical = terms
+    ? Chunks.find(
+        { ...filter, $text: { $search: terms } },
+        { score: { $meta: "textScore" }, title: 1, text: 1, version: 1, documentId: 1 },
+      )
+        .sort({ score: { $meta: "textScore" } })
+        .limit(40)
+        .maxTimeMS(4000)
+        .lean()
+        .exec()
+    : Promise.resolve([]);
+  async function vectorSearch(): Promise<RetrievalChunk[]> {
+    if (!index) return [];
     try {
       const [queryVector] = await getEmbeddings([query.slice(0, 1000)]);
-      chunks = await Chunks.aggregate([
+      return await Chunks.aggregate<RetrievalChunk>([
         {
           $vectorSearch: {
-            index: process.env.ATLAS_VECTOR_INDEX,
+            index,
             path: "embedding",
             queryVector,
             filter,
@@ -167,26 +199,20 @@ export async function retrieve(orgId: string, query: string, limit = 8, tag?: st
             limit: 40,
           },
         },
+        { $project: { title: 1, text: 1, version: 1, documentId: 1 } },
       ]).option({ maxTimeMS: 3000 });
-      mode = process.env.EMBEDDING_MODEL ? "semantic vector" : "local hashed vector";
     } catch {
-      /* Lexical retrieval remains available when Atlas is unavailable. */
+      return [];
     }
   }
-  if (mode === "lexical") {
-    if (!terms) return { items: [], mode };
-    chunks = await Chunks.find(
-      { ...filter, $text: { $search: terms } },
-      { score: { $meta: "textScore" }, title: 1, text: 1, version: 1, documentId: 1 },
-    )
-      .sort({ score: { $meta: "textScore" } })
-      .limit(40)
-      .maxTimeMS(4000)
-      .lean();
-  }
+  const [lexicalCandidates, vectorCandidates] = await Promise.all([lexical, vectorSearch()]);
+  const candidateIds = [
+    ...new Set([...lexicalCandidates, ...vectorCandidates].map((chunk) => chunk.documentId)),
+  ];
+  if (!candidateIds.length) return { items: [], mode: "lexical" };
   const current = await Documents.find({
     orgId,
-    _id: { $in: [...new Set(chunks.map((chunk) => chunk.documentId))] },
+    _id: { $in: candidateIds },
     state: "ready",
   })
     .select("version")
@@ -195,7 +221,7 @@ export async function retrieve(orgId: string, query: string, limit = 8, tag?: st
   const queryTerms = terms ? terms.split(" ") : [];
   const queryPhrases = queryTerms.slice(1).map((term, index) => queryTerms[index] + " " + term);
   const termWeights = queryTerms.map((term) => (/[_\d]/.test(term) ? 2 : 1));
-  const ranked = chunks
+  const ranked = lexicalCandidates
     .filter((chunk) => versions.get(chunk.documentId) === chunk.version)
     .map((chunk, rank) => {
       const title = new Set(retrievalTerms(chunk.title).split(" "));
@@ -211,10 +237,20 @@ export async function retrieve(orgId: string, query: string, limit = 8, tag?: st
       ).length;
       return { chunk, score: overlap + phraseCount + 0.5 / (rank + 1) };
     })
-    .sort((a, b) => b.score - a.score);
+    .sort((a, b) => b.score - a.score)
+    .map(({ chunk }) => chunk);
+  const vectors = vectorCandidates.filter(
+    (chunk) => versions.get(chunk.documentId) === chunk.version,
+  );
+  const mode = vectors.length
+    ? process.env.EMBEDDING_MODEL
+      ? "hybrid semantic"
+      : "hybrid hashed vector"
+    : "lexical";
+  const results = vectors.length ? fuseSearchResults(ranked, vectors) : ranked;
   const seen = new Set<string>();
-  const items = ranked
-    .flatMap(({ chunk }) => {
+  const items = results
+    .flatMap((chunk) => {
       if (seen.has(chunk.documentId)) return [];
       seen.add(chunk.documentId);
       return [chunk];

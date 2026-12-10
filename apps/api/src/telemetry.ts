@@ -258,17 +258,21 @@ export async function enqueueTelemetry(orgId: string, appId: string, events: Tel
   return jobId;
 }
 export const ingestion = Router();
+export async function scopedIngestionKey(authorization: string | undefined) {
+  if (env.PUBLIC_DEMO_ONLY === "true")
+    throw new HttpError(403, "The public demo accepts only built-in simulations.");
+  const rawKey = authorization?.match(/^Bearer (so_[A-Za-z0-9_-]{43})$/)?.[1];
+  if (!rawKey) throw new HttpError(401, "A scoped ingestion key is required.");
+  const key = await Keys.findOne({ hash: hash(rawKey), revokedAt: { $exists: false } }).lean();
+  if (!key) throw new HttpError(401, "Ingestion key is invalid or revoked.");
+  await enforceQuota("ingest", key._id, 180);
+  return key;
+}
 ingestion.post(
   "/telemetry",
   rateLimit({ windowMs: 60000, limit: 240, standardHeaders: "draft-8", legacyHeaders: false }),
   async (req, res) => {
-    if (env.PUBLIC_DEMO_ONLY === "true")
-      throw new HttpError(403, "The public demo accepts only built-in simulations.");
-    const rawKey = req.get("authorization")?.match(/^Bearer (so_[A-Za-z0-9_-]{43})$/)?.[1];
-    if (!rawKey) throw new HttpError(401, "A scoped ingestion key is required.");
-    const key = await Keys.findOne({ hash: hash(rawKey), revokedAt: { $exists: false } }).lean();
-    if (!key) throw new HttpError(401, "Ingestion key is invalid or revoked.");
-    await enforceQuota("ingest", key._id, 180);
+    const key = await scopedIngestionKey(req.get("authorization"));
     const { events } = parse(telemetryBatch, req.body);
     res.status(202).json({
       accepted: events.length,

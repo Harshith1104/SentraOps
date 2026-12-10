@@ -37,7 +37,8 @@ def bounded_input(payload: dict):
                     selected.append(bucket.pop(0))
         data["evidence"] = selected
     data["evidence"] = [
-        {key: value[:850] if key == "content" else value for key, value in item.items() if key != "href"}
+        {key: value[:850] if key == "content" else value for key, value in item.items()
+         if key != "href" and value is not None}
         for item in data.get("evidence", [])
     ][:28]
     if "history" in data:
@@ -69,8 +70,11 @@ def constrain_citations(schema, evidence):
     if "tools" in properties:
         return schema
     if "source" in properties:
-        direct = sorted({item["id"] for item in evidence if item["type"] in ("log", "trace")})
+        operational = [item for item in evidence if item["type"] in ("log", "trace")]
+        direct = sorted({item["id"] for item in operational})
         properties["source"] = {"enum": [None, *direct]}
+        exact_ids(properties["additional"], operational)
+        properties["additional"].setdefault("maxItems", 2)
         exact_ids(properties["contradictory"], evidence)
         exact_ids(properties["runbooks"], [item for item in evidence if item["type"] == "runbook"])
         properties["contradictory"].setdefault("maxItems", 5)
@@ -154,6 +158,7 @@ async def provider_request(
             source = selection["source"]
             result = output.model_validate({
                 "source": references[source] if source is not None else None,
+                "additional": [references[item] for item in selection["additional"]],
                 "contradictory": [references[item] for item in selection["contradictory"]],
                 "runbooks": [references[item] for item in selection["runbooks"]],
             })

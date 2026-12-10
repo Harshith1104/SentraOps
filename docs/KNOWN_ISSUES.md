@@ -1,5 +1,13 @@
 # Known issues and release boundaries
 
+## Cloud expansion
+
+- Public deployment, DNS, TLS and hosted providers need authorized infrastructure. CI restored a backup into a separate fixture database and verified a dedicated production-mode demo. Managed backup retention and restore verification remain staging work. [Deployment](DEPLOYMENT.md)
+- Dedicated demo sessions and telemetry expire automatically. Other demo workspace records need an operator retention schedule on the dedicated database.
+- Direct OTLP ingestion supports HTTP/JSON traces. Binary protobuf, gRPC, logs and metrics are outside this adapter's scope. [Tracing](TRACING.md)
+- The frozen hybrid passed 15/20 and fully diagnosed two of seven multi-fault cases. Atlas semantic execution and billed provider-cost verification require access. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- Adaptive detection passed controlled latency cases and a real queued telemetry test. Production false-positive rates and sustained mixed-tenant load require staging. [Reliability](RELIABILITY.md)
+
 ## 10 December 2026
 
 - The final local overlap repeat measured 59.79 ms dashboard p95 at 10,000 observations. The earlier 102.61 ms result remains a reproducible workload record. Sustained and mixed-tenant production traffic still needs staging measurements. [Measured load](PERFORMANCE_OPTIMIZATION_REPORT.md)

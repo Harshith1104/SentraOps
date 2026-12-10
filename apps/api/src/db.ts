@@ -209,6 +209,7 @@ export const Rules = model<Tenant & Rule>(
     cooldownSeconds: Number,
     severity: required,
     enabled: Boolean,
+    adaptive: { type: mixed },
   },
   [[{ orgId: 1, kind: 1 }, { unique: true }]],
 );

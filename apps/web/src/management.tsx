@@ -810,7 +810,9 @@ function RuleSettings() {
                     <td>
                       <Badge value={rule.severity} />
                     </td>
-                    <td>{rule.threshold}</td>
+                    <td>
+                      {rule.adaptive ? "Adaptive · " + rule.adaptive.sensitivity : rule.threshold}
+                    </td>
                     <td>{rule.windowSeconds}s</td>
                     <td>
                       <Badge
@@ -832,16 +834,18 @@ function RuleSettings() {
 function RuleForm({ rule, close }: { rule: Rule; close: () => void }) {
   const { path } = useWorkspace();
   const [write, result] = useWrite();
+  const [adaptive, setAdaptive] = useState(Boolean(rule.adaptive));
   const toast = useToast();
   async function save(data: FormData) {
     const values = {
       kind: rule.kind,
-      threshold: Number(data.get("threshold")),
+      threshold: adaptive ? rule.threshold : Number(data.get("threshold")),
       minSamples: Number(data.get("minSamples")),
       windowSeconds: Number(data.get("windowSeconds")),
       cooldownSeconds: Number(data.get("cooldownSeconds")),
       severity: data.get("severity"),
       enabled: data.has("enabled"),
+      ...(adaptive ? { adaptive: { sensitivity: Number(data.get("sensitivity")) } } : {}),
     };
     try {
       await write({ url: path("/rules"), method: "PUT", body: values }).unwrap();
@@ -854,18 +858,43 @@ function RuleForm({ rule, close }: { rule: Rule; close: () => void }) {
   return (
     <Dialog title={titleCase(rule.kind)} close={close}>
       <form className="form" onSubmit={form((data) => void save(data))}>
-        <div className="form-columns">
-          <Field label="Threshold">
-            <input
-              type="number"
-              min={0}
-              max={1000000}
-              step="any"
-              name="threshold"
-              required
-              defaultValue={rule.threshold}
-            />
+        {rule.kind === "latency" && (
+          <Field label="Detection method">
+            <select
+              value={adaptive ? "adaptive" : "fixed"}
+              onChange={(event) => setAdaptive(event.target.value === "adaptive")}
+            >
+              <option value="fixed">Fixed latency threshold</option>
+              <option value="adaptive">Adaptive latency baseline</option>
+            </select>
           </Field>
+        )}
+        <div className="form-columns">
+          {adaptive ? (
+            <Field label="Sensitivity">
+              <input
+                type="number"
+                min={2}
+                max={8}
+                step="0.1"
+                name="sensitivity"
+                required
+                defaultValue={rule.adaptive?.sensitivity ?? 3.5}
+              />
+            </Field>
+          ) : (
+            <Field label="Threshold">
+              <input
+                type="number"
+                min={0}
+                max={1000000}
+                step="any"
+                name="threshold"
+                required
+                defaultValue={rule.threshold}
+              />
+            </Field>
+          )}
           <Field label="Minimum samples">
             <input
               type="number"
@@ -897,6 +926,12 @@ function RuleForm({ rule, close }: { rule: Rule; close: () => void }) {
             />
           </Field>
         </div>
+        {adaptive && (
+          <small className="muted">
+            Compares current p95 with at least six prior windows. Lower sensitivity flags smaller
+            deviations.
+          </small>
+        )}
         <Field label="Severity">
           <select name="severity" defaultValue={rule.severity}>
             {["critical", "high", "medium", "low"].map((value) => (

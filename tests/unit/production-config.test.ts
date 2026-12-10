@@ -21,6 +21,12 @@ test("hosted public demo accepts only credential-free investigations", async () 
   await expect(config()).rejects.toThrow("A dedicated public demo requires");
   vi.resetModules();
   vi.stubEnv("AI_PROVIDER", "deterministic");
+  vi.stubEnv("EMBEDDING_MODEL", "fixture-external-model");
+  await expect(config()).rejects.toThrow(
+    "requires demo mode, deterministic investigations and local indexing",
+  );
+  vi.resetModules();
+  vi.stubEnv("EMBEDDING_MODEL", "");
   await expect(config()).resolves.toMatchObject({ env: { PUBLIC_DEMO_ONLY: "true" } });
 });
 

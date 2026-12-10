@@ -1,5 +1,24 @@
 [
   {
+    "id": "cloud-final-hybrid",
+    "date": "2026-12-10",
+    "dataset": "Frozen synthetic release set with multi-fault and abstention cases",
+    "configuration": "Evidence-verified hybrid with scoped follow-up",
+    "provider": "ollama",
+    "model": "qwen2.5-coder:7b",
+    "status": "complete",
+    "attempted": 20,
+    "cases": 20,
+    "passed": 15,
+    "answered": 14,
+    "abstained": 5,
+    "validCitations": 20,
+    "failed": 0,
+    "p95Ms": 3527.518,
+    "recallAt4": null,
+    "mrr": null
+  },
+  {
     "id": "handover-fresh-hybrid",
     "date": "2026-12-10",
     "dataset": "Fresh synthetic holdout continuation (4 mechanism cases)",

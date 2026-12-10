@@ -373,7 +373,7 @@ incidentRouter.put("/rules", requireRole("admin"), async (req, res) => {
   const { orgId } = req.tenant;
   const record = await Rules.findOneAndUpdate(
     { orgId, kind: input.kind },
-    { $set: input },
+    { $set: input, ...(!input.adaptive ? { $unset: { adaptive: "" } } : {}) },
     { upsert: true, new: true },
   ).lean();
   await audit(orgId, "Monitoring rule updated", input.kind, req.identity.userId);

@@ -38,6 +38,84 @@ export async function getRules(orgId: string) {
   return defaultRules.map((rule) => stored.find((entry) => entry.kind === rule.kind) ?? rule);
 }
 type Sample = Pick<Observation, "kind" | "message" | "level" | "durationMs" | "statusCode">;
+type AdaptiveSample = { at: Date; durationMs?: number };
+type Signal = {
+  enough: boolean;
+  breached: boolean;
+  value: number;
+  count: number;
+  baseline?: string;
+};
+
+const baselineWindows = 12;
+const warmupWindows = 6;
+const sampleCap = 6000;
+const median = (values: number[]) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2;
+};
+const latencies = (entries: { durationMs?: number }[]) =>
+  entries.flatMap(({ durationMs }) =>
+    durationMs !== undefined && Number.isFinite(durationMs) && durationMs >= 0 ? [durationMs] : [],
+  );
+const p95 = (values: number[]) =>
+  percentile(
+    values.sort((a, b) => a - b),
+    0.95,
+  ) ?? 0;
+
+export function adaptiveLatency(
+  current: { durationMs?: number }[],
+  historical: AdaptiveSample[],
+  end: Date,
+  windowMs: number,
+  minSamples: number,
+  sensitivity: number,
+): Signal {
+  const eligible = latencies(current);
+  const buckets = Array.from({ length: baselineWindows }, () => [] as number[]);
+  for (const entry of historical) {
+    const index = Math.ceil((end.getTime() - entry.at.getTime()) / windowMs) - 1;
+    if (
+      index >= 0 &&
+      index < baselineWindows &&
+      entry.durationMs !== undefined &&
+      Number.isFinite(entry.durationMs) &&
+      entry.durationMs >= 0
+    )
+      buckets[index].push(entry.durationMs);
+  }
+  const history = buckets.filter((bucket) => bucket.length >= minSamples).map(p95);
+  const enough = eligible.length >= minSamples && history.length >= warmupWindows;
+  if (!enough) return { enough, breached: false, value: 0, count: eligible.length };
+  const observed = p95(eligible);
+  const typical = median(history);
+  const spread = Math.max(
+    20,
+    typical * 0.1,
+    1.4826 * median(history.map((value) => Math.abs(value - typical))),
+  );
+  const score = (observed - typical) / spread;
+  return {
+    enough,
+    breached: score >= sensitivity,
+    value: Math.round(score * 100) / 100,
+    count: eligible.length,
+    baseline:
+      "Observed p95 " +
+      Math.round(observed) +
+      " ms. Typical p95 " +
+      Math.round(typical) +
+      " ms across " +
+      history.length +
+      " previous windows. Deviation " +
+      score.toFixed(2) +
+      " against a sensitivity of " +
+      sensitivity +
+      ".",
+  };
+}
+
 export function evaluateRule(rule: Rule, samples: Sample[], heartbeatAge: number | null) {
   const requests = samples.filter((entry) => entry.kind === "request");
   const failures = requests.filter(isError).length;
@@ -125,12 +203,35 @@ export async function detect(orgId: string, serviceIds?: string[]) {
       if (now.getTime() - entry.detectedAt.getTime() < 120000) await ensureDetectionHistory(entry);
     const conditions = new Set<string>();
     for (const rule of rules) {
-      const result = evaluateRule(
-        rule,
-        entries.filter((entry) => now.getTime() - entry.at.getTime() <= rule.windowSeconds * 1000),
-        heartbeatAge,
-      );
       const current = active.find((entry) => entry.kind === rule.kind);
+      const windowMs = rule.windowSeconds * 1000;
+      const recent = entries.filter((entry) => now.getTime() - entry.at.getTime() <= windowMs);
+      let result: Signal;
+      const threshold = rule.adaptive?.sensitivity ?? rule.threshold;
+      if (rule.kind === "latency" && rule.adaptive) {
+        const end = new Date((current?.detectedAt ?? now).getTime() - 2 * windowMs);
+        const history = await Telemetry.find({
+          orgId,
+          serviceId: service._id,
+          environment: service.environment,
+          kind: "request",
+          at: { $gte: new Date(end.getTime() - baselineWindows * windowMs), $lt: end },
+          durationMs: { $gte: 0, $lte: 3_600_000 },
+        })
+          .select("at durationMs")
+          .sort({ at: -1 })
+          .limit(sampleCap)
+          .maxTimeMS(2500)
+          .lean();
+        result = adaptiveLatency(
+          recent.filter((entry) => entry.kind === "request"),
+          history,
+          end,
+          windowMs,
+          rule.minSamples,
+          rule.adaptive.sensitivity,
+        );
+      } else result = evaluateRule(rule, recent, heartbeatAge);
       if (result.breached) {
         conditions.add(rule.kind);
         if (current) {
@@ -153,13 +254,14 @@ export async function detect(orgId: string, serviceIds?: string[]) {
         const incidentId = randomUUID();
         const title = definition[rule.kind][4];
         const description =
+          result.baseline ??
           "Observed " +
-          result.value +
-          " against a threshold of " +
-          rule.threshold +
-          " within a " +
-          rule.windowSeconds +
-          " second window.";
+            result.value +
+            " against a threshold of " +
+            rule.threshold +
+            " within a " +
+            rule.windowSeconds +
+            " second window.";
         let created;
         try {
           created = await Incidents.create({
@@ -176,7 +278,7 @@ export async function detect(orgId: string, serviceIds?: string[]) {
             status: "open",
             active: true,
             detectedAt: now,
-            sample: { value: result.value, count: result.count, threshold: rule.threshold },
+            sample: { value: result.value, count: result.count, threshold },
           });
         } catch (error) {
           if (duplicate(error)) continue;

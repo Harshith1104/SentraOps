@@ -59,8 +59,16 @@ export const ruleSchema = z
     cooldownSeconds: z.number().int().min(0).max(86400),
     severity,
     enabled: z.boolean(),
+    adaptive: z
+      .object({ sensitivity: z.number().min(2).max(8) })
+      .strict()
+      .optional(),
   })
-  .strict();
+  .strict()
+  .refine((rule) => !rule.adaptive || rule.kind === "latency", {
+    path: ["adaptive"],
+    message: "Adaptive baselines apply to request latency.",
+  });
 export type Rule = z.infer<typeof ruleSchema>;
 
 export const telemetry = z
@@ -130,6 +138,10 @@ export const scenario = z.enum([
 ]);
 export type Scenario = z.infer<typeof scenario>;
 export const demoScenarioInput = z.object({ scenario, serviceId: id.optional() }).strict();
+export interface DemoAvailability {
+  enabled: boolean;
+  dedicated: boolean;
+}
 export interface DemoScenarioReceipt {
   jobId: string;
   serviceId: string;
@@ -154,6 +166,7 @@ export const evidenceSchema = z.object({
   title: z.string().max(250),
   content: z.string().max(2500),
   href: z.string().startsWith("/").max(300),
+  service: z.string().max(120).optional(),
 });
 export type Evidence = z.infer<typeof evidenceSchema>;
 export const investigationConfiguration = z.enum(["standalone", "rag", "agentic", "hybrid"]);

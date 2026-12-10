@@ -1,5 +1,13 @@
 # Performance optimization report
 
+## Cloud candidate
+
+The compiled Windows/WSL loopback run used the same 120 dashboard requests, eight readers and four ingest clients per workload. At 800 observations dashboard p50/p95/p99 were 18.05/23.52/26.01 ms. At 10,000 they were 46.83/59.64/59.89 ms. All observations were stored with zero HTTP errors. The prior handover run measured 24.05 ms and 54.29 ms p95 respectively. Local variation remains visible and no dashboard query or cache change was justified. Direct OTLP is a separate entry point. The existing request and dashboard workload did not require a repeat of the prior 100,000-observation benchmark.
+
+After correcting the Python 3.10 deadline, the native checkout overlap run stored all 10,000 records with zero errors and measured 60.50 ms dashboard p95. Operations detected a separate simulated fault in 333 ms while the analysis was running. The live checkout itself completed in 7.437 s.
+
+Adaptive latency uses a capped indexed history only when a workspace selects the method. It processes each sampled request once when assigning windows and then sorts the window durations for exact p95. The current and historical windows stay disjoint. The lexical retrieval fixture measured 7.36 ms p95 across four queries. [Adaptive detector](RELIABILITY.md) · [Retrieval benchmark](AI_EVALUATION_RESULTS.md)
+
 ## 10 December 2026 release verification
 
 The compiled local harness used the same simulated tenants, four ingest clients, eight concurrent readers and 120 dashboard requests as the prior run. Both 10,000-observation cases used the same database and workload code in fresh workspaces. The Ollama case paired the load with a live checkout investigation.

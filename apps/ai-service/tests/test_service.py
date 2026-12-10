@@ -278,6 +278,102 @@ def test_conflicting_live_selection_abstains_without_storing_a_contradictory_hyp
     assert "supporting and contradictory" in report.limitations[0]
 
 
+def test_hybrid_keeps_independent_observations_and_reports_their_scoped_services():
+    from main import MechanismSelection, observed_report
+
+    queue = reference("log:queue", "log", "Queue publishes were blocked after the broker memory watermark.")
+    db = reference("trace:db", "trace", "Database sessions waited on a row lock before rollback.")
+    duplicate = db.model_copy(update={"id": "log:duplicate", "type": "log"})
+    queue = queue.model_copy(update={"service": "messages"})
+    db = db.model_copy(update={"service": "inventory"})
+    case = Investigation(service="checkout", title="Independent faults", kind="error_rate",
+                         evidence=[queue, db, duplicate])
+    result = observed_report(case, MechanismSelection(
+        source=queue.id, additional=[db.id, duplicate.id], contradictory=[], runbooks=[]
+    ), case.evidence)
+    assert result.affectedComponents == ["checkout", "messages", "inventory"]
+    assert [hypothesis.supporting for hypothesis in result.hypotheses] == [[queue.id], [db.id]]
+    assert result.hypotheses[1].supportQuotes == {db.id: db.content}
+    assert "shared cause" in result.limitations[-1]
+
+
+def test_mixed_hybrid_selection_withholds_a_conflicted_source_but_keeps_independent_evidence():
+    from main import MechanismSelection, observed_report
+
+    mixed = reference("log:mixed", "log", "Conflicting source should never appear as support.")
+    direct = reference("trace:timer", "trace", "Recorded a lock timeout while applying the row update.")
+    case = Investigation(service="checkout", title="Mixed evidence", kind="error_rate", evidence=[mixed, direct])
+    report = observed_report(case, MechanismSelection(source=mixed.id, additional=[direct.id],
+                             contradictory=[mixed.id], runbooks=[]), case.evidence)
+    assert [hypothesis.supporting for hypothesis in report.hypotheses] == [[direct.id]]
+    assert report.hypotheses[0].contradictory == []
+
+
+def test_hybrid_limits_followup_to_other_attributed_operational_sources(monkeypatch):
+    from main import MechanismSelection
+
+    checkout = reference("log:checkout", "log", "Client negotiations exhausted the connection retry window.")
+    checkout = checkout.model_copy(update={"service": "checkout"})
+    warehouse = reference("trace:warehouse", "trace", "Warehouse load failed because a lease already existed.")
+    warehouse = warehouse.model_copy(update={"service": "warehouse"})
+    runbook = reference("runbook:leases", "runbook", "Generic lease rotation guidance.")
+    calls = []
+
+    async def select(_mode, _schema, payload, _instructions):
+        ids = [item["id"] for item in payload["evidence"]]
+        calls.append(ids)
+        return MechanismSelection(source=ids[0], contradictory=[], runbooks=[]), {
+            "inputTokens": 10, "outputTokens": 3,
+        }, set(ids)
+
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("AI_MODEL", "local-test-model")
+    monkeypatch.setattr("main.provider_request", select)
+    response = client.post("/investigate", headers=headers, json={
+        "service": "checkout", "title": "Concurrent faults", "kind": "error_rate",
+        "configuration": "hybrid",
+        "evidence": [row.model_dump() for row in [checkout, warehouse, runbook]],
+    })
+    assert response.status_code == 200
+    assert calls == [[checkout.id, warehouse.id, runbook.id], [warehouse.id]]
+    output = response.json()
+    assert output["inputTokens"] == 20 and output["outputTokens"] == 6
+    assert [item["supporting"] for item in output["report"]["hypotheses"]] == [[checkout.id], [warehouse.id]]
+
+
+def test_hybrid_deadline_includes_the_followup_call(monkeypatch):
+    import asyncio
+    from main import MechanismSelection
+
+    left = reference("log:left", "log", "The producer reported failed acknowledgements.").model_copy(update={"service": "producer"})
+    right = reference("log:right", "log", "The consumer reported a subscription fault.").model_copy(update={"service": "consumer"})
+    calls = []
+    cleaned_up = []
+
+    async def select(_mode, _schema, payload, _instructions):
+        ids = [item["id"] for item in payload["evidence"]]
+        calls.append(ids)
+        if len(calls) == 2:
+            try:
+                await asyncio.sleep(20)
+            finally:
+                cleaned_up.append(True)
+        return MechanismSelection(source=ids[0], contradictory=[], runbooks=[]), {}, set(ids)
+
+    monkeypatch.setenv("AI_PROVIDER", "ollama")
+    monkeypatch.setenv("AI_MODEL", "local-test-model")
+    monkeypatch.setattr("main.provider_timeout", lambda _mode: 0.1)
+    monkeypatch.setattr("main.provider_request", select)
+    result = client.post("/investigate", headers=headers, json={
+        "service": "producer", "title": "Concurrent failures", "kind": "error_rate",
+        "configuration": "hybrid", "evidence": [item.model_dump() for item in [left, right]],
+    })
+    assert calls == [[left.id, right.id], [right.id]]
+    assert cleaned_up == [True]
+    assert result.status_code == 502
+    assert result.json()["detail"]["code"] == "provider_timeout"
+
+
 @pytest.mark.parametrize(("reference_id", "status_code"), [("E1", 200), ("E3", 502)])
 def test_live_hybrid_resolves_only_supplied_provider_references(monkeypatch, reference_id, status_code):
     monkeypatch.setenv("AI_PROVIDER", "ollama")
@@ -291,6 +387,7 @@ def test_live_hybrid_resolves_only_supplied_provider_references(monkeypatch, ref
         assert [item["id"] for item in evidence] == ["E1", "E2"]
         grammar = body["response_format"]["json_schema"]["schema"]["properties"]
         assert grammar["source"]["enum"] == [None, "E1"]
+        assert grammar["additional"]["items"]["enum"] == ["E1"]
         assert grammar["runbooks"]["maxItems"] == 3
         selection = json.dumps({"source": reference_id, "contradictory": [], "runbooks": ["E2"]})
         return httpx.Response(200, json={"choices": [{"message": {"content": selection}}]})

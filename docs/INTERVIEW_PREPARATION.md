@@ -1,5 +1,9 @@
 # Interview preparation
 
+**How do you ground a multi-service report?** Start with the actual incident window and derive a small dependency neighborhood. Fetch only scoped logs from degraded dependencies and correlated trace participants. The model selects supplied records, with one follow-up limited to other attributed services. The verifier then uses server-side excerpts. Two of seven frozen multi-fault cases fully passed, so this is an evidence-collection improvement with a measured diagnostic coverage gap.
+
+**Why use a median and median absolute deviation?** A fixed threshold reacts to absolute latency. An adaptive rule detects meaningful changes in a service that is normally fast. Historical p95 buckets set the baseline, the deviation floor controls tiny noise, and freezing the reference during an incident prevents the fault from immediately becoming the baseline.
+
 Use the [delivery report](FINAL_DELIVERY_REPORT.md) to quote measured integration, browser, queue and inference outcomes. The architecture discussion is strongest when it follows one verified signal from its scoped SDK credential through MongoDB, rule evaluation, read-only evidence gathering, engineer approval and the archived resolution.
 
 **Why MERN and TypeScript?** React can represent filter, chart and workflow state without coupling to the API. Express makes route validation and per-request scope explicit. TypeScript and Zod share contracts between ingress, job handling, UI, and SDK while retaining runtime validation.

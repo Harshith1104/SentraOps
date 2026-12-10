@@ -5,6 +5,7 @@ import { z } from "zod";
 import { env } from "../../../packages/config/env.js";
 import {
   demoScenarioInput,
+  type DemoAvailability,
   type DemoRunStatus,
   type DemoScenarioReceipt,
   type Scenario,
@@ -27,7 +28,10 @@ const ensureEnabled = () => {
 };
 export const demoPublic = Router();
 demoPublic.get("/availability", (_req, res) => {
-  res.json({ enabled: env.DEMO_ENABLED === "true" });
+  res.json({
+    enabled: env.DEMO_ENABLED === "true",
+    dedicated: env.PUBLIC_DEMO_ONLY === "true",
+  } satisfies DemoAvailability);
 });
 demoPublic.post("/session", rateLimit({ windowMs: 3600000, limit: 18 }), async (_req, res) => {
   ensureEnabled();

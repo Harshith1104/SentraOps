@@ -135,6 +135,8 @@ export async function investigate(orgId: string, investigationId: string, attemp
     return !!(await Investigations.exists({ orgId, _id: investigationId, state: "running" }));
   };
   async function requestWhileAuthorized(route: "/plan" | "/investigate", payload: unknown) {
+    if (env.AI_PROVIDER !== "deterministic")
+      await enforceQuota("live-ai-workspace", orgId, env.AI_WORKSPACE_LIVE_REQUESTS_PER_HOUR, 3600);
     const abort = new AbortController();
     let checking = false;
     const poll = setInterval(() => {
@@ -190,7 +192,10 @@ export async function investigate(orgId: string, investigationId: string, attemp
       traceIds = [
         ...new Set(logs.flatMap((entry) => (entry.traceId ? [entry.traceId] : []))),
       ].slice(0, 3);
-      return logs.map(observationEvidence);
+      return logs.map((entry) => ({
+        ...observationEvidence(entry),
+        service: incident.serviceName,
+      }));
     },
     get_service_metrics: async () => {
       const items = await Telemetry.find({ ...scope, at, kind: "request" })
@@ -256,7 +261,7 @@ export async function investigate(orgId: string, investigationId: string, attemp
         ...related.filter(impaired),
         ...related.filter((entry) => !impaired(entry)),
       ].slice(0, 5);
-      return [service, ...adjacent].map((entry) => {
+      const context = [service, ...adjacent].map((entry) => {
         return {
           id: "service:" + entry._id,
           type: "service" as const,
@@ -274,6 +279,31 @@ export async function investigate(orgId: string, investigationId: string, attemp
           href: "/services?record=" + entry._id,
         };
       });
+      const dependencyNames = new Map(
+        adjacent
+          .filter((entry) => dependency.has(entry._id) && impaired(entry))
+          .map((entry) => [entry._id, entry.name]),
+      );
+      if (!dependencyNames.size) return context;
+      const relatedLogs = await Telemetry.find({
+        orgId,
+        environment: scope.environment,
+        at,
+        serviceId: { $in: [...dependencyNames.keys()] },
+        kind: "log",
+        level: { $in: ["ERROR", "FATAL"] },
+      })
+        .sort({ at: -1 })
+        .limit(3)
+        .maxTimeMS(2000)
+        .lean();
+      return [
+        ...context,
+        ...relatedLogs.map((entry) => ({
+          ...observationEvidence(entry),
+          service: dependencyNames.get(entry.serviceId),
+        })),
+      ];
     },
     search_runbooks: async () =>
       (
@@ -305,22 +335,44 @@ export async function investigate(orgId: string, investigationId: string, attemp
           .maxTimeMS(3000)
           .lean()
       ).map(incidentEvidence),
-    get_trace_details: async () =>
-      !traceIds.length
-        ? []
-        : (
-            await Telemetry.find({
-              orgId,
-              environment: scope.environment,
-              traceId: { $in: traceIds },
-              kind: "trace",
-              at,
-            })
-              .sort({ at: -1 })
-              .limit(4)
-              .maxTimeMS(3000)
-              .lean()
-          ).map(observationEvidence),
+    get_trace_details: async () => {
+      if (!traceIds.length) return [];
+      const traceScope = { orgId, environment: scope.environment, traceId: { $in: traceIds }, at };
+      const spans = await Telemetry.find({ ...traceScope, kind: "trace" })
+        .sort({ at: -1 })
+        .limit(4)
+        .maxTimeMS(3000)
+        .lean();
+      const relatedIds = [...new Set(spans.map((span) => span.serviceId))].filter(
+        (id) => id !== scope.serviceId,
+      );
+      if (!relatedIds.length)
+        return spans.map((entry) => ({
+          ...observationEvidence(entry),
+          service: incident.serviceName,
+        }));
+      const [services, logs] = await Promise.all([
+        Services.find({ orgId, environment: scope.environment, _id: { $in: relatedIds } })
+          .select("name")
+          .lean(),
+        Telemetry.find({
+          ...traceScope,
+          serviceId: { $in: relatedIds },
+          kind: "log",
+          level: { $in: ["ERROR", "FATAL", "WARN"] },
+        })
+          .sort({ at: -1 })
+          .limit(3)
+          .maxTimeMS(2000)
+          .lean(),
+      ]);
+      const names = new Map(services.map((service) => [service._id, service.name]));
+      names.set(scope.serviceId, incident.serviceName);
+      return [...spans, ...logs].flatMap((entry) => {
+        const service = names.get(entry.serviceId);
+        return service ? [{ ...observationEvidence(entry), service }] : [];
+      });
+    },
   };
   const configuration = record.configuration ?? "agentic";
   let plan =
@@ -376,21 +428,26 @@ export async function investigate(orgId: string, investigationId: string, attemp
     };
   }
   const collectionStarted = performance.now();
+  const evidenceIds = new Set<string>();
   for (const tool of plan) {
     if (performance.now() - collectionStarted > 15000)
       throw new HttpError(504, "Evidence collection timed out.");
     if (!(await permitted())) return;
     const before = performance.now();
     const results = await allowlist[tool]();
-    evidence.push(
-      ...results.map((entry) =>
-        evidenceSchema.parse({
-          ...entry,
-          title: redactText(entry.title).slice(0, 250),
-          content: redactText(entry.content).slice(0, 2500),
-        }),
-      ),
-    );
+    for (const entry of results) {
+      if (!evidenceIds.has(entry.id) && evidence.length < 36) {
+        evidenceIds.add(entry.id);
+        evidence.push(
+          evidenceSchema.parse({
+            ...entry,
+            title: redactText(entry.title).slice(0, 250),
+            content: redactText(entry.content).slice(0, 2500),
+            ...(entry.service ? { service: redactText(entry.service).slice(0, 120) } : {}),
+          }),
+        );
+      }
+    }
     tools.push({ tool, count: results.length, durationMs: Math.round(performance.now() - before) });
     await Investigations.updateOne(
       { orgId, _id: investigationId, state: "running" },
@@ -525,6 +582,8 @@ assistantRouter.post("/assistant", async (req, res) => {
   const { orgId } = req.tenant;
   const userId = req.identity.userId;
   await enforceQuota("assistant", orgId + ":" + userId, 10);
+  if (env.AI_PROVIDER !== "deterministic")
+    await enforceQuota("live-ai-workspace", orgId, env.AI_WORKSPACE_LIVE_REQUESTS_PER_HOUR, 3600);
   const stream = req
     .get("accept")
     ?.split(",")

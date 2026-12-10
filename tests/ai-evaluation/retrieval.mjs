@@ -106,21 +106,36 @@ await Promise.all([
 ]);
 const results = [];
 for (const item of cases) {
+  const started = performance.now();
   const found = await call(path + "?q=" + encodeURIComponent(item.query), "GET", undefined, token);
+  const elapsedMs = Number((performance.now() - started).toFixed(2));
   const rank = found.items.findIndex((entry) => entry.documentId === item.id);
   const invalid = found.items.some(
     (entry) =>
       entry.documentId === foreign._id ||
       (entry.documentId === obsolete._id && entry.version === 1),
   );
-  results.push({ query: item.query, mode: found.mode, rank: rank < 0 ? null : rank + 1, invalid });
+  results.push({
+    query: item.query,
+    mode: found.mode,
+    rank: rank < 0 ? null : rank + 1,
+    invalid,
+    elapsedMs,
+    contextCharacters: found.items.reduce((total, hit) => total + hit.text.length, 0),
+  });
 }
+const recallAt4 = results.filter((item) => item.rank && item.rank <= 4).length / cases.length;
 const output = {
   dataset: "Four simulated queries among similar, superseded and foreign documents",
-  recallAt4: results.filter((item) => item.rank && item.rank <= 4).length / cases.length,
+  recallAt4,
+  precisionAt4: recallAt4 / 4,
   mrr: results.reduce((sum, item) => sum + (item.rank ? 1 / item.rank : 0), 0) / cases.length,
+  p95Ms: Math.max(...results.map(({ elapsedMs }) => elapsedMs)),
   results,
 };
-await writeFile(".runtime/release-retrieval.json", JSON.stringify(output, null, 2));
+await writeFile(
+  process.env.RETRIEVAL_OUTPUT ?? ".runtime/release-retrieval.json",
+  JSON.stringify(output, null, 2),
+);
 console.log(JSON.stringify(output, null, 2));
 if (results.some((result) => result.invalid)) process.exitCode = 1;

@@ -1,5 +1,21 @@
 # Investigation evaluation results
 
+## Cloud candidate evaluation · 10 December 2026
+
+The Python 3.10 deadline correction was replayed with identical prompts, provider settings, fixtures and labels at pipeline `016c94b53ae5`. It reproduced 15/20 passes, 16/22 mechanisms, 2/7 complete multi-fault cases and 5/5 expected abstentions. The run retained 20/20 valid citations and output shapes, with 1.632 s p50 and 3.210 s p95. The native checkout investigation separately completed and persisted in 7.437 s. Both cancellation records remained cancelled without a report. The original aggregate remains below under its original fingerprint.
+
+The frozen local Ollama `qwen2.5-coder:7b` run at pipeline `81eafdf2a967` passed **15/20** fresh synthetic cases. It made 14 diagnoses, of which 10 fully met the rubric, and matched **16/22** individual mechanisms with their labelled references. Two of seven multi-fault cases identified both required mechanisms. All five expected abstentions passed. One mechanism case incorrectly abstained. All 20 outputs had valid structure and citations. The synthetic rubric rejected zero extra hypotheses in the hybrid run. Nearest-rank latency was 1.791 s p50 and 3.528 s p95. The provider reported 8,528 input and 546 output tokens, including measured follow-up usage. There were zero provider errors, timeouts or fallbacks. The local provider incurred no billed API usage.
+
+The strict evaluator requires a different source-backed hypothesis for each labelled mechanism and scores omitted candidates in the original denominator. Exact source linkage and the synthetic rubric do not establish semantic entailment or a general hallucination rate. A previous 20-case sample passed 14/20 with zero fully correct multi-fault cases. Its six multi-fault cases remained 0/6 when replayed as validation with the follow-up enabled. The two samples have different cases. The earlier autoscaler, CPU-cap and mixed-timing development rerun passed one of three. [Frozen validation and final cases](../tests/ai-evaluation/cloud-final-heldout.json)
+
+The four common final case positions were 1, 8, 10 and 17. Hybrid passed 3/4 at 1.90 s p95, standalone passed 1/4 at 20.18 s, RAG using supplied fixture evidence passed 2/4 at 21.32 s, and the agentic fixture passed 2/4 at 27.22 s. These runs compare model output and evidence contracts. The agentic fixture does not execute the live workspace tool planner. The RAG fixture does not measure retrieval ranking.
+
+The separate local retrieval harness repeated four noisy queries against current, stale and foreign documents. Lexical Recall@4 was 1.00, precision@4 was 0.25 with one labelled relevant document per query, and MRR was 0.75. API p95 was 7.36 ms and the returned text total ranged from 142 to 153 characters per query. No superseded or foreign result appeared. The vector fusion unit test checks cross-branch agreement and deduplication. Live Atlas semantic execution remains unverified.
+
+```powershell
+.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --dataset tests/ai-evaluation/cloud-final-heldout.json --output .runtime/cloud-ai-final-hybrid.json
+```
+
 ## 10 December 2026 release verification
 
 The unchanged Ollama hybrid configuration passed **3/4** fresh synthetic mechanism cases at positions 25, 27, 29 and 32. It answered three correctly and abstained on the connection-pool case with mixed trace and release timing. All four outputs had valid structure and citations. There were no provider failures, timeouts or fallbacks. Nearest-rank p95 was **1.893 s**, with 1,087 input and 97 output tokens. All four cases expected a mechanism, so this sample included zero expected abstentions. It used the same pipeline fingerprint `1bb9973f6448`.

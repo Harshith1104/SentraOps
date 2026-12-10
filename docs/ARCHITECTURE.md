@@ -31,6 +31,10 @@ flowchart TB
 
 **Reliability.** Scoped indexed request aggregation calculates budget consumption and both short and long burn windows from stored measurements. Scheduled jobs use a unique open episode and deduplicated notices. Objective revisions establish a new observation cutoff. [Reliability](RELIABILITY.md)
 
+**Adaptive latency.** The existing detector optionally compares observed p95 with a robust history of prior windows. It freezes the comparison during an active incident and honors existing cooldown, grouping and notification behavior. The fixed detector remains the default.
+
 **Trace and Impact.** The SDK preserves W3C parent identities across requests. Trace retrieval reads capped spans and linked log records. Impact walks declared and observed relationships separately in a scoped, bounded graph and confirms health independently. Investigation tools can read that scoped result. [Tracing](TRACING.md)
+
+**OTLP HTTP JSON.** Express resolves registered trace resources under an application credential, translates them to shared span records and publishes them through the telemetry queue. Request size, timestamp ranges and tenant checks apply before enqueueing.
 
 **Change, Resolve and Replay.** Deployments compare fixed before and after observation windows. In demo workspaces, Resolve stores the proposed parameters, preflight, bound approval and bounded worker results. Replay merges scoped lifecycle, release, request, investigation and action records using timestamp and stable IDs. A single forward scan reconstructs each cursor state. Existing incident status rows are used when a historical transition is recoverable from the stored detail. Missing history stays unavailable.

@@ -571,14 +571,16 @@ function EvidenceInspector({ sources }: { sources: Evidence[] }) {
         {sources.map((item) => (
           <button key={item.id} onClick={() => setId(item.id)} aria-haspopup="dialog">
             <span>{item.title}</span>
-            <small>{titleCase(item.type)}</small>
+            <small>{[titleCase(item.type), item.service].filter(Boolean).join(" · ")}</small>
           </button>
         ))}
       </details>
       {entry && (
         <Inspector title={entry.title} close={() => setId(undefined)}>
           <div className="form">
-            <span className="mono muted">{titleCase(entry.type)}</span>
+            <span className="mono muted">
+              {[titleCase(entry.type), entry.service].filter(Boolean).join(" · ")}
+            </span>
             <p className="inspector-data">{entry.content}</p>
             <Link className="button secondary" to={entry.href} onClick={() => setId(undefined)}>
               Open source record
@@ -767,32 +769,44 @@ function InvestigationView({ record, incident }: { record: Investigation; incide
                 <div className="report-section">
                   <h3>Root cause hypotheses</h3>
                   {report.hypotheses.length ? (
-                    report.hypotheses.map((item) => (
-                      <div className="hypothesis" key={item.title}>
-                        <h4>{item.title}</h4>
-                        <p>{item.explanation}</p>
-                        <strong className="mini-heading">Supporting evidence</strong>
-                        <SourceList compact sources={lookup(item.supporting)} />
-                        {record.verification?.method === "exact-excerpt" &&
-                          Object.keys(item.supportQuotes ?? {}).length > 0 && (
-                            <details className="report-section">
-                              <summary>Verified source excerpts</summary>
-                              {Object.entries(item.supportQuotes ?? {}).map(([id, quote]) => (
-                                <blockquote key={id}>
-                                  <p className="mono">{quote}</p>
-                                  <SourceList compact sources={lookup([id])} />
-                                </blockquote>
-                              ))}
-                            </details>
+                    report.hypotheses.map((item, index) => {
+                      const supporting = lookup(item.supporting);
+                      const services = [
+                        ...new Set(supporting.flatMap(({ service }) => (service ? [service] : []))),
+                      ];
+                      return (
+                        <div
+                          className="hypothesis"
+                          key={item.title + item.supporting.join("|") + index}
+                        >
+                          <h4>{item.title}</h4>
+                          {services.length > 0 && (
+                            <small className="muted">Observed in {services.join(", ")}</small>
                           )}
-                        <strong className="mini-heading">Contradictory evidence</strong>
-                        {item.contradictory.length ? (
-                          <SourceList compact sources={lookup(item.contradictory)} />
-                        ) : (
-                          <p className="muted">No contradictory records cited.</p>
-                        )}
-                      </div>
-                    ))
+                          <p>{item.explanation}</p>
+                          <strong className="mini-heading">Supporting evidence</strong>
+                          <SourceList compact sources={supporting} />
+                          {record.verification?.method === "exact-excerpt" &&
+                            Object.keys(item.supportQuotes ?? {}).length > 0 && (
+                              <details className="report-section">
+                                <summary>Verified source excerpts</summary>
+                                {Object.entries(item.supportQuotes ?? {}).map(([id, quote]) => (
+                                  <blockquote key={id}>
+                                    <p className="mono">{quote}</p>
+                                    <SourceList compact sources={lookup([id])} />
+                                  </blockquote>
+                                ))}
+                              </details>
+                            )}
+                          <strong className="mini-heading">Contradictory evidence</strong>
+                          {item.contradictory.length ? (
+                            <SourceList compact sources={lookup(item.contradictory)} />
+                          ) : (
+                            <p className="muted">No contradictory records cited.</p>
+                          )}
+                        </div>
+                      );
+                    })
                   ) : (
                     <p className="muted">The available evidence did not support a hypothesis.</p>
                   )}

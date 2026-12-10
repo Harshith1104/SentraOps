@@ -4,6 +4,10 @@
 
 - Recovered the clean, synchronized `638c161` release. Its two GitHub jobs passed and the compiled local web, API, worker and AI readiness endpoints responded.
 - No existing cloud, DNS, private datastore or hosted AI access was identified. Complete hosted configuration and isolated backup/restore verification first. Then verify bounded multi-source investigations, retrieval and detection against synthetic fixtures before changing the investigation UI.
+- Pushed `f5974cb` with the hosted runtime limits, deterministic dedicated demo and CI backup/restore. Both GitHub jobs passed. The restored fixture preserved the scoped incident, telemetry, investigation and remediation. [CI](https://github.com/Harshith1104/SentraOps/actions/runs/48498600390)
+- Verified direct OTLP/HTTP JSON with an independent Node exporter, adaptive latency with persisted observations, and service attribution in the compiled investigation view. Added bounded graph evidence, lexical/vector rank fusion and a guarded hybrid follow-up. The frozen local live run passed 15/20 with all citations and output shapes valid, and two of seven multi-fault cases complete.
+- Fixed the Python 3.10 synthesis deadline. The native checkout completed and persisted in 7.437 s, cancellation left no report, and frozen evaluation replayed 15/20 with unchanged labels. The shared deadline test verifies the timed-out follow-up cleans up. Next: inspect the five missed multi-fault cases as development examples and measure scoped service-group synthesis on a separate holdout.
+- Hosted activation still requires an authorized Linux host, approved public DNS or HTTPS hostname and private datastore access. Start with the Compose and restore commands in [deployment](DEPLOYMENT.md). Enable opted-in vector/model providers only after their access and budgets are approved.
 
 ## Final release handover · 10 December 2026
 

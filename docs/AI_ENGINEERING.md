@@ -42,6 +42,10 @@ The assistant stores threads per workspace and user and displays the latest 30 c
 
 ## Evaluation
 
+The hybrid selects at most three distinct directly observed records. When the first selection has one attributed service and other attributed operational sources remain, a single bounded follow-up can examine the other services. Both calls share the configured synthesis deadline. Each stored excerpt comes from the server's copy. Conflicted or duplicate observations are withheld. The application retrieves degraded declared dependencies and traces with observed neighboring services using tenant-scoped queries and fixed result limits.
+
+Atlas-backed retrieval fuses lexical and vector ranks over current document versions. Results are labelled hybrid semantic when a configured embedding model supplies vectors and hybrid hashed vector when the local hashed representation is used. A missing or unavailable Atlas index keeps lexical retrieval available. Hosted vector execution requires an authorized index and embedding endpoint. The opt-in live AI path applies an hourly workspace request budget before model-backed investigation or assistant calls. An investigation synthesis request can make one follow-up provider call. The dedicated public demo stays deterministic.
+
 The tenant-scoped operational table groups the latest 1,000 investigations by configuration, provider and model. It shows queue wait and elapsed execution from existing timestamps and provider token totals where present. New worker runs record retries and terminal provider error categories, including timeouts. Live failures remain explicit. The current pipeline has no silent deterministic fallback and older records can lack operational fields. Synthetic evaluations remain in their own table.
 
 The 9 December frozen run adds a fresh four-case result to the existing **AI Investigations** benchmark table. The read-only service health tool can use the bounded Impact graph to select scoped neighboring services. Evaluation fixtures and live workspace runs are recorded separately. [Latest results and reproduction](AI_EVALUATION_RESULTS.md)

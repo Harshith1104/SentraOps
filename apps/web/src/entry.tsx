@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowUpRight, BookOpen, Radio, ScanLine, ShieldCheck } from "lucide-react";
-import type { AuthPayload } from "../../../packages/shared/contracts.js";
+import type { AuthPayload, DemoAvailability } from "../../../packages/shared/contracts.js";
 import {
   api,
   apiError,
@@ -17,7 +17,7 @@ export function DemoButton({ secondary = false }: { secondary?: boolean }) {
   const [write, result] = useWrite();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
-  const capability = useRead<{ enabled: boolean }>("/demo/availability");
+  const capability = useRead<DemoAvailability>("/demo/availability");
   const [error, setError] = useState("");
   if (capability.data?.enabled === false) return null;
   async function enter() {
@@ -48,6 +48,7 @@ export function DemoButton({ secondary = false }: { secondary?: boolean }) {
 }
 export function Landing({ ready }: { ready: boolean }) {
   const signedIn = useAppSelector((state) => Boolean(state.session.user));
+  const { data: demo } = useRead<DemoAvailability>("/demo/availability");
   return (
     <div className="landing">
       <header className="marketing-head">
@@ -66,14 +67,16 @@ export function Landing({ ready }: { ready: boolean }) {
               Open workspace
             </Link>
           ) : (
-            <>
-              <Link to="/login" className="button ghost">
-                Sign in
-              </Link>
-              <Link to="/signup" className="button secondary">
-                Create account
-              </Link>
-            </>
+            !demo?.dedicated && (
+              <>
+                <Link to="/login" className="button ghost">
+                  Sign in
+                </Link>
+                <Link to="/signup" className="button secondary">
+                  Create account
+                </Link>
+              </>
+            )
           )}
         </div>
       </header>
@@ -98,16 +101,20 @@ export function Landing({ ready }: { ready: boolean }) {
               ) : (
                 <>
                   <DemoButton />
-                  <Link className="button secondary" to="/signup">
-                    Create workspace
-                  </Link>
+                  {!demo?.dedicated && (
+                    <Link className="button secondary" to="/signup">
+                      Create workspace
+                    </Link>
+                  )}
                 </>
               )}
             </div>
-            {!signedIn && (
+            {!signedIn && demo?.enabled !== false && (
               <small>
                 {ready
-                  ? "The live demo runs in a private workspace with simulated telemetry."
+                  ? demo?.dedicated
+                    ? "Explore simulated telemetry in your own one-hour workspace."
+                    : "The live demo runs in a private workspace with simulated telemetry."
                   : "Checking your session…"}
               </small>
             )}

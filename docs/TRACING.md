@@ -1,5 +1,13 @@
 # Sentra Trace
 
+## Direct OTLP/HTTP JSON
+
+Configure an OpenTelemetry JSON exporter to send spans to `POST /api/v1/ingest/otlp/v1/traces` and pass the application ingestion key as a bearer credential. Keep the key in the instrumented service's secret store.
+
+The OTel `service.name` resource must match a registered service in the key's application. Use `deployment.environment.name` to disambiguate names across environments. The adapter preserves trace and span IDs, parent links, timing, kind and status. Unmapped or invalid spans return partial-success counts. The existing queue and unique event IDs deduplicate retries. The dedicated public demo accepts internal simulations only.
+
+The integration test used the OpenTelemetry Node SDK and its HTTP JSON exporter in a separate client. It persisted linked parent and child spans and returned partial success for an unregistered service. Binary protobuf, gRPC, OTLP logs and OTLP metrics remain outside this adapter's supported surface. [OTLP HTTP specification](https://opentelemetry.io/docs/specs/otlp/#otlphttp)
+
 The SDK records start and end times, W3C trace and span IDs, optional parent IDs, service identity, outcome and redacted metadata through the existing authenticated telemetry endpoint. Traces can be opened from the Traces workspace or a correlated log. Older trace records remain readable even when they have no span IDs.
 
 The waterfall orders spans by start and stable ID, then builds an adjacency list and traverses the hierarchy. Missing parents stay visible, cycle edges are cut, and timings outside a recorded parent are labelled. A span's time outside its direct children subtracts their clipped interval union, so parallel work is counted once. The trace reports wall-clock elapsed time. It does not infer a causal critical path from start and end timestamps alone. Related incidents are matched by service, environment and time. This relationship neither establishes cause nor changes incident state.

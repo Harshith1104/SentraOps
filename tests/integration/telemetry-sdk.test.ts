@@ -4,8 +4,218 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, test } from "vitest";
 import request from "supertest";
+import { context, SpanKind, trace } from "@opentelemetry/api";
+import { NodeSDK } from "@opentelemetry/sdk-node";
+import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-http";
 
 const base = process.env.TEST_API_URL ?? "http://127.0.0.1:4000";
+
+test("a scoped adaptive latency rule adapts to history and groups a below-fixed-threshold incident", async () => {
+  const client = request(base);
+  const signup = await client
+    .post("/api/v1/auth/register")
+    .send({
+      name: "Adaptive Fixture",
+      email: randomUUID() + "@example.test",
+      password: "Fixture telemetry password 123!",
+    })
+    .expect(201);
+  const authorization = { Authorization: "Bearer " + signup.body.accessToken };
+  const org = (
+    await client
+      .post("/api/v1/orgs")
+      .set(authorization)
+      .send({ name: "Adaptive fixture" })
+      .expect(201)
+  ).body;
+  const scope = "/api/v1/orgs/" + org._id;
+  const app = (
+    await client
+      .post(scope + "/applications")
+      .set(authorization)
+      .send({ name: "Adaptive sample" })
+      .expect(201)
+  ).body;
+  const service = (
+    await client
+      .post(scope + "/services")
+      .set(authorization)
+      .send({
+        appId: app.application._id,
+        name: "adaptive-api",
+        type: "api",
+        environment: "development",
+      })
+      .expect(201)
+  ).body;
+  const rule = {
+    kind: "latency",
+    threshold: 650,
+    minSamples: 8,
+    windowSeconds: 30,
+    cooldownSeconds: 90,
+    severity: "high",
+    enabled: true,
+  };
+  await client
+    .put(scope + "/rules")
+    .set(authorization)
+    .send({ ...rule, adaptive: { sensitivity: 3.5 } })
+    .expect(200);
+  const now = Date.now();
+  const observations = (durationMs: number, age: number) =>
+    Array.from({ length: 9 }, () => ({
+      eventId: randomUUID(),
+      serviceId: service._id,
+      kind: "request",
+      statusCode: 200,
+      durationMs,
+      timestamp: new Date(now - age).toISOString(),
+    }));
+  const events = [
+    ...Array.from({ length: 8 }, (_, index) => observations(100, 75000 + 30000 * index)).flat(),
+    ...observations(240, 300),
+  ];
+  const submit = () =>
+    client
+      .post("/api/v1/ingest/telemetry")
+      .set("Authorization", "Bearer " + app.key.value)
+      .send({ events })
+      .expect(202);
+  await submit();
+  await submit();
+  const read = async () =>
+    (
+      await client
+        .get(scope + "/incidents")
+        .set(authorization)
+        .query({ serviceId: service._id })
+        .expect(200)
+    ).body.items;
+  await expect
+    .poll(async () => (await read()).filter((item: { kind: string }) => item.kind === "latency"), {
+      timeout: 10000,
+    })
+    .toMatchObject([
+      { description: expect.stringContaining("Observed p95 240 ms. Typical p95 100 ms") },
+    ]);
+  await client
+    .put(scope + "/rules")
+    .set(authorization)
+    .send(rule)
+    .expect(200);
+  const rules = (
+    await client
+      .get(scope + "/rules")
+      .set(authorization)
+      .expect(200)
+  ).body;
+  expect(rules.find((item: { kind: string }) => item.kind === "latency").adaptive).toBeUndefined();
+});
+
+test("an independent OpenTelemetry HTTP JSON exporter writes scoped parent and child spans", async () => {
+  const client = request(base);
+  const signup = await client
+    .post("/api/v1/auth/register")
+    .send({
+      name: "OTLP Fixture",
+      email: randomUUID() + "@example.test",
+      password: "Fixture telemetry password 123!",
+    })
+    .expect(201);
+  const headers = { Authorization: "Bearer " + signup.body.accessToken };
+  const org = (
+    await client
+      .post("/api/v1/orgs")
+      .set(headers)
+      .send({ name: "OTLP Fixture Workspace" })
+      .expect(201)
+  ).body;
+  const path = "/api/v1/orgs/" + org._id;
+  const app = (
+    await client
+      .post(path + "/applications")
+      .set(headers)
+      .send({ name: "Independent OTLP" })
+      .expect(201)
+  ).body;
+  const name = "otlp-independent-service";
+  const service = (
+    await client
+      .post(path + "/services")
+      .set(headers)
+      .send({
+        appId: app.application._id,
+        name,
+        type: "api",
+        environment: "development",
+      })
+      .expect(201)
+  ).body;
+  const endpoint = "/api/v1/ingest/otlp/v1/traces";
+  const authorization = { Authorization: "Bearer " + app.key.value };
+  await client.post(endpoint).send({ resourceSpans: [] }).expect(401);
+  const sdk = new NodeSDK({
+    serviceName: name,
+    traceExporter: new OTLPTraceExporter({ url: base + endpoint, headers: authorization }),
+  });
+  sdk.start();
+  const tracer = trace.getTracer("sentraops-otlp-test");
+  const root = tracer.startSpan("incoming request", { kind: SpanKind.SERVER });
+  const child = tracer.startSpan(
+    "dependent request",
+    { kind: SpanKind.CLIENT },
+    trace.setSpan(context.active(), root),
+  );
+  child.end();
+  root.end();
+  await sdk.shutdown();
+  const rootId = root.spanContext();
+  const traceUrl = path + "/traces/" + rootId.traceId;
+  await expect
+    .poll(async () => (await client.get(traceUrl).set(headers)).body.spans?.length, {
+      timeout: 10000,
+    })
+    .toBe(2);
+  const result = (await client.get(traceUrl).set(headers).expect(200)).body;
+  expect(result.spans).toContainEqual(
+    expect.objectContaining({
+      serviceId: service._id,
+      spanId: child.spanContext().spanId,
+      parentSpanId: rootId.spanId,
+      kind: "client",
+    }),
+  );
+  const nano = String(BigInt(Date.now()) * 1_000_000n);
+  const partial = await client
+    .post(endpoint)
+    .set(authorization)
+    .send({
+      resourceSpans: [
+        {
+          resource: {
+            attributes: [{ key: "service.name", value: { stringValue: "foreign-service" } }],
+          },
+          scopeSpans: [
+            {
+              spans: [
+                {
+                  traceId: rootId.traceId,
+                  spanId: rootId.spanId,
+                  name: "foreign",
+                  startTimeUnixNano: nano,
+                  endTimeUnixNano: nano,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    })
+    .expect(200);
+  expect(partial.body.partialSuccess.rejectedSpans).toBe("1");
+});
+
 function listen(server: Server) {
   return new Promise<number>((resolve, reject) => {
     server.once("error", reject);
