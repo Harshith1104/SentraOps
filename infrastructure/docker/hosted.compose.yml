@@ -1,0 +1,25 @@
+x-hosted: &hosted
+  depends_on: !override
+    ai: { condition: service_healthy }
+  environment:
+    NODE_ENV: production
+    WEB_ORIGINS: ${COMPOSE_WEB_ORIGINS:?Set the public HTTPS origin}
+    MONGO_URL: ${COMPOSE_MONGO_URL:?Set a private authenticated MongoDB connection}
+    REDIS_URL: ${COMPOSE_REDIS_URL:?Set a private persistent Redis connection}
+    JWT_SECRET: ${JWT_SECRET:?Set an independent JWT secret}
+    AI_SHARED_SECRET: ${AI_SHARED_SECRET:?Set an independent internal AI secret}
+    WEBHOOK_ENCRYPTION_SECRET: ${WEBHOOK_ENCRYPTION_SECRET:?Set an independent encryption secret}
+    QUEUE_PREFIX: ${QUEUE_PREFIX:?Set a dedicated queue prefix}
+    DEMO_ENABLED: ${HOSTED_DEMO_ENABLED:-false}
+    TRUST_PROXY_HOPS: "2"
+
+services:
+  mongo:
+    profiles: [local-data]
+  redis:
+    profiles: [local-data]
+  api: *hosted
+  worker: *hosted
+  ai:
+    environment:
+      AI_SHARED_SECRET: ${AI_SHARED_SECRET:?Set an independent internal AI secret}

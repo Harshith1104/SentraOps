@@ -164,22 +164,26 @@ function ObjectiveDetail({ data, edit }: { data: ReliabilitySnapshot; edit?: () 
           <dl className="slo-metrics">
             <div>
               <dt>Observed SLI</dt>
-              <dd>{format(summary.sliPercent, "%")}</dd>
-              <small>Target {format(objective.targetPercent, "%")}</small>
+              <dd>
+                {format(summary.sliPercent, "%")}
+                <small>Target {format(objective.targetPercent, "%")}</small>
+              </dd>
             </div>
             <div>
               <dt>Error budget used</dt>
               <dd>
                 {format(summary.budgetConsumed === null ? null : summary.budgetConsumed * 100, "%")}
+                <small>
+                  {summary.bad} bad of {summary.total} eligible
+                </small>
               </dd>
-              <small>
-                {summary.bad} bad of {summary.total} eligible
-              </small>
             </div>
             <div>
               <dt>Remaining budget</dt>
-              <dd>{format(summary.remainingBad)}</dd>
-              <small>Allowed {format(summary.allowedBad)} bad requests</small>
+              <dd>
+                {format(summary.remainingBad)}
+                <small>Allowed {format(summary.allowedBad)} bad requests</small>
+              </dd>
             </div>
           </dl>
           {summary.budgetConsumed === null ? (

@@ -119,6 +119,13 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(page.getByText("Live updates", { exact: true })).toBeVisible();
   await screenshot(page, "overview-1440");
   const primaryNav = page.getByRole("navigation", { name: "Main navigation" });
+  await primaryNav.getByRole("link", { name: "Applications", exact: true }).click();
+  await page.getByRole("link", { name: "Commerce Platform", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Registered services" })).toBeVisible();
+  await expect(page.getByRole("link", { name: /inventory-db.*Healthy/ })).toBeVisible();
+  await primaryNav.getByRole("link", { name: "Reliability", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Inventory request availability" })).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "Error budget used" })).toBeVisible();
   await primaryNav.getByRole("link", { name: "Deployments", exact: true }).click();
   await page.getByRole("button", { name: "Record deployment" }).click();
   const releaseForm = page.getByRole("dialog", { name: "Record deployment" });
@@ -146,6 +153,31 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
       .getByRole("navigation", { name: "Deployment markers" })
       .getByRole("link", { name: "Deployment simulated-inventory-release" }),
   ).toBeVisible();
+  await primaryNav.getByRole("link", { name: "Reliability", exact: true }).click();
+  await expect
+    .poll(async () =>
+      Number(
+        await page.getByRole("progressbar", { name: "Error budget used" }).getAttribute("value"),
+      ),
+    )
+    .toBeGreaterThan(0);
+  await primaryNav.getByRole("link", { name: "Traces", exact: true }).click();
+  await page
+    .getByRole("combobox", { name: "Trace service" })
+    .selectOption({ label: "inventory-db" });
+  await page.getByRole("combobox", { name: "Trace status" }).selectOption("error");
+  await page
+    .getByRole("navigation", { name: "Recorded traces" })
+    .getByRole("button")
+    .first()
+    .click();
+  await expect(page.getByRole("region", { name: "Request waterfall" })).toContainText("Failed");
+  const traceIncident = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "Related incidents" }) })
+    .getByRole("link", { name: "Database connectivity failure" });
+  await traceIncident.click();
+  await expect(page).toHaveURL(/\/incidents\/[a-f0-9-]+$/);
   await primaryNav.getByRole("link", { name: "Incidents", exact: true }).click();
   await page
     .getByRole("region", { name: "Incident records" })
@@ -169,6 +201,13 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   const runbook = page.getByRole("link", { name: /Database connection pool exhaustion/ });
   await expect(runbook).toBeVisible();
   await expect(runbook).toHaveAttribute("href", /\/knowledge\?record=.+&version=1/);
+  const incidentUrl = page.url();
+  await runbook.click();
+  await expect(
+    page.getByRole("heading", { name: "Database connection pool exhaustion" }),
+  ).toBeVisible();
+  await page.goto(incidentUrl);
+  await page.getByRole("button", { name: "Investigation", exact: true }).click();
   await page.getByRole("button", { name: "Evidence", exact: true }).click();
   await expect(page.getByRole("link", { name: /Request sample near detection/ })).toBeVisible();
   await page.getByRole("heading", { name: "Evidence investigation" }).scrollIntoViewIfNeeded();
@@ -188,7 +227,6 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   await expect(page.getByText("Healthy requests verified", { exact: true })).toBeVisible();
   await expect(page.getByText("Stored healthy requests", { exact: true })).toBeVisible();
   await screenshot(page, "remediation-1440");
-  const incidentUrl = page.url();
   await page
     .getByRole("navigation", { name: "Main navigation" })
     .getByRole("link", { name: "Demo Lab", exact: true })

@@ -5,9 +5,9 @@ const target = new URL(
 );
 if (
   !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
-  !target.pathname.startsWith("/sentra_redesign_")
+  !/^\/sentra_(redesign|expansion)_/.test(target.pathname)
 )
-  throw new Error("Use an isolated loopback redesign verification database.");
+  throw new Error("Use an isolated loopback verification database.");
 
 await mongoose.connect(target.href);
 try {
@@ -23,7 +23,20 @@ try {
   const at = { $gte: new Date(Date.now() - 24 * 3600000), $lte: new Date() };
   const telemetry = db.collection("telemetries");
   const projection = { _id: 0, kind: 1, at: 1, durationMs: 1, statusCode: 1, cpu: 1, memoryMb: 1 };
-  const service = await db.collection("services").findOne({ orgId }, { projection: { _id: 1 } });
+  const service = await db
+    .collection("services")
+    .findOne({ orgId }, { projection: { _id: 1, appId: 1, environment: 1 } });
+  if (!service) throw new Error("The benchmark workspace has no registered service.");
+  const requestScope = {
+    orgId,
+    appId: service.appId,
+    serviceId: service._id,
+    environment: service.environment,
+    kind: "request",
+    statusCode: { $gte: 100, $lte: 599 },
+    durationMs: { $gte: 0, $lte: 3_600_000 },
+    at,
+  };
   const paths = {
     dashboard: telemetry
       .find({ orgId, at, kind: { $in: ["request", "resource"] } }, { projection })
@@ -31,7 +44,7 @@ try {
       .limit(30001),
     serviceMetrics: telemetry
       .find(
-        { orgId, serviceId: service?._id, at, kind: { $in: ["request", "resource"] } },
+        { orgId, serviceId: service._id, at, kind: { $in: ["request", "resource"] } },
         { projection },
       )
       .sort({ at: -1 })
@@ -41,6 +54,10 @@ try {
       .find({ orgId, traceId: "00000000000000000000000000000000" })
       .sort({ at: -1 })
       .limit(35),
+    replayRequests: telemetry
+      .find(requestScope, { projection: { at: 1, statusCode: 1, durationMs: 1 } })
+      .sort({ at: 1 })
+      .limit(1201),
   };
   const evidence = {};
   for (const [label, cursor] of Object.entries(paths)) {

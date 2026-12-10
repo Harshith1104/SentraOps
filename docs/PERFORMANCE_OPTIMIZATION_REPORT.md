@@ -1,5 +1,29 @@
 # Performance optimization report
 
+## Engineering expansion · 9 December 2026
+
+The native compiled stack used the existing load harness with a fresh simulated workspace per run, four ingestion clients and eight dashboard readers across 120 reads. The matched pairs used the same Windows/WSL machine and query mix. The provider overlap intentionally used shared local resources.
+
+| Workload                         | Observations stored | Dashboard p50 |       p95 |       p99 | Request errors |
+| -------------------------------- | ------------------: | ------------: | --------: | --------: | -------------: |
+| Redesign baseline, 800           |                 800 |      19.68 ms |  27.23 ms |  33.13 ms |              0 |
+| Expansion idle A, 800            |                 800 |      18.37 ms |  36.42 ms |  40.23 ms |              0 |
+| Expansion idle B, 800            |                 800 |      18.33 ms |  27.00 ms |  27.19 ms |              0 |
+| Redesign baseline, 10,000        |              10,000 |      49.26 ms |  57.27 ms |  61.08 ms |              0 |
+| Expansion idle A, 10,000         |              10,000 |      55.71 ms |  67.94 ms |  69.50 ms |              0 |
+| Expansion idle B, 10,000         |              10,000 |      48.39 ms |  61.03 ms |  63.48 ms |              0 |
+| Expansion Ollama overlap, 10,000 |              10,000 |      68.33 ms | 102.61 ms | 107.98 ms |              0 |
+
+The corresponding ingestion p95 values for the four idle runs were 14.83, 9.09, 15.29 and 16.44 ms. The Ollama overlap reached 66.71 ms ingestion p95 and exceeded the 100 ms dashboard target. The 10,000-observation dashboard explain examined 10,000 documents with the existing tenant/kind/time index and took 17 ms inside MongoDB. Earlier same-session baseline repeats reached 57.58 ms idle at 10,000. The difference between the idle and overlapping runs is consistent with shared-machine contention. These runs lack synchronized CPU and memory profiles across every process and cannot attribute a precise cost to model execution. The isolated operations worker still stored and detected a separate simulated fault in 341 ms while the investigation was running.
+
+With four clients and 32 reads per endpoint, a one-span trace took **15.28 ms** p95, the demo 24-hour objective took **15.92 ms**, and the three-event replay took **18.67 ms**, all with zero errors. The Replay request query used the existing service/kind/time index and examined 1,201 records out of 10,000 in 5 ms, including the cap sentinel. Impact graph traversal and cycle detection take O(V + E), apart from sorting and bounded path output. A replay with R request observations and E displayed events takes O(R + E log E), and cursor state is computed once per refreshed result. Trace parent indexing is linear, and displayed intervals use a sort and merge. See the [architecture](ARCHITECTURE.md).
+
+Landing JavaScript was **122,131 encoded bytes**, up five bytes from the redesign run. An unthrottled cold Chromium check measured 124 ms landing LCP, zero CLS and one JavaScript resource. Overview used 314,596 JavaScript bytes and two dashboard reads on this run. A preceding run issued one dashboard read. Lighthouse 13.6.0 mobile measured **96 performance**, **100 accessibility**, **2.71 s LCP**, **0.011 CLS** and **61 ms** Total Blocking Time. The prior 100,000-observation test remains the scale reference. The expansion reuses the request write path and did not require another scale run.
+
+Reproduce with `npm run performance`, `node tests/performance/expansion.mjs`, `node tests/performance/query-plans.mjs` and `node tests/performance/browser.mjs`. Set `PERF_RECORDS=10000` for the larger load. Space repeated pairs so each finishes within its IP quota. For query plans against the expansion fixture, set `PERF_MONGO_URL=mongodb://127.0.0.1:27017/sentra_expansion_verify`.
+
+## Sentra Command redesign baseline
+
 The compiled loopback benchmark used a fresh synthetic workspace for each run, four enqueue clients and eight concurrent dashboard readers. Each dashboard read used the same tenant and filters within its workload. [Baseline and commands](PERFORMANCE_BASELINE.md)
 
 | Measure              |   800 before |    800 after | 10,000 before | 10,000 after |

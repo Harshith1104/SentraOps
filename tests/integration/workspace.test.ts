@@ -129,6 +129,14 @@ describe("workspace contract with live MongoDB, Redis, worker, and AI", () => {
     expect(benchmarks).toContainEqual(
       expect.objectContaining({ id: "release-hybrid-compact", status: "complete", attempted: 8 }),
     );
+    expect(benchmarks).toContainEqual(
+      expect.objectContaining({
+        id: "expansion-fresh-hybrid",
+        provider: "ollama",
+        attempted: 4,
+        passed: 3,
+      }),
+    );
     await client.post(org("/demo/scenario")).set(auth()).send({ scenario: "downtime" }).expect(403);
   });
   test("registers a scoped application and processes telemetry once with a live update", async () => {

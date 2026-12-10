@@ -1,5 +1,13 @@
 # Implementation status
 
+## Replay and release verification · 9 December 2026
+
+- Resolve was committed and pushed as `85519d8`. Its CI browser runs found an ambiguous incident link during route transitions. The flagship test now scopes the click to the **Incident records** table.
+- Replay was pushed as `5f21ddc`. It builds an ordered read-only sequence for the incident with scoped request observations, cursor reconstruction, investigation milestones and approvals. Both GitHub jobs passed, including the containerized incident and persistence check after restart.
+- Local verification passed 29 unit, 12 live integration, 8 Chromium and 25 Python tests, zero npm and Python advisory findings, and zero axe violations across ten checks after the reliability markup fix. Matched 10,000-observation idle dashboard p95 reached 61.03–67.94 ms with zero errors. The same size during live inference reached 102.61 ms. Mobile Lighthouse was 96.
+- The deterministic benchmark repeated at 5/5. Four fresh frozen Ollama hybrid cases passed 3/4, with valid structure and citations on every response. Checkout ran on the compiled live worker, persisted its cited slow-span observation, and left the initiating cause open. [Delivery evidence](FINAL_DELIVERY_REPORT.md)
+- Deployment configuration parses with required credentials and production mode. Next, obtain authorization for a staging host, DNS and private datastores, run the verified hosted Compose commands, then validate TLS, WebSocket/SSE behavior, backups and rollback through an independent browser session. [Deployment](DEPLOYMENT.md)
+
 ## Engineering expansion recovery · 9 December 2026
 
 - Reverified the previous AI milestone with 16 unit, 8 integration, 6 Chromium and 25 Python checks plus deterministic 5/5. Committed and pushed it as `62cd17e` on `main`. Local verification uses the isolated `sentra_expansion_verify` database and queue prefix `sentra-expansion-verify`.

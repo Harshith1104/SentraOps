@@ -1,5 +1,13 @@
 # Known issues and release boundaries
 
+## 9 December 2026
+
+- GitHub Actions verified the containerized demo and storage across a restart with MongoDB 7.0.48. The workstation has a Compose executable and no local Docker engine. Hosted TLS, managed data restores, external GitHub delivery and hosted providers still need credentials and staging. [Deployment](DEPLOYMENT.md)
+- Demo remediation can append a fixed set of simulated healthy requests. The detector can continue to report a fault while older failures remain in its window. An operator still records resolution. Production remediation and rollback are outside the implemented action.
+- Trace Explorer reads structured spans recorded through the telemetry SDK. OpenTelemetry export remains optional and direct OTLP import and a causal critical path remain open. Impact uses declared edges and bounded observed parent-child edges. Observed service failures and possible impact have separate labels. [Tracing](TRACING.md)
+- Replay limits telemetry to 1,200 retained requests and a six-hour incident window. It uses persisted timestamps and legacy lifecycle details where recoverable. Very old or unrecorded states can be unavailable. Audit-derived decisions are scoped to administrators.
+- Dedicated statistical anomaly detection and expanded operational AI queue, timeout and cost dashboards remain open. Existing rule detection, SLO burn alerts, provider labels, abstention and citation metrics continue to work. [AI engineering](AI_ENGINEERING.md)
+
 ## 8 December 2026
 
 - The release hybrid missed one expected autoscaler mechanism by abstaining. The sample covered six fresh mechanism cases and two reused abstention checks. Multi-fault coverage remains limited. One reviewed case now abstains when Ollama assigns an observation opposing roles, and still misses the expected mechanism. Exact excerpts establish their source, while causal entailment and relevance require engineering review. [Evaluation](AI_EVALUATION_RESULTS.md)

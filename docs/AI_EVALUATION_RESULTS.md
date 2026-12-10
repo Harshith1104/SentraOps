@@ -1,5 +1,21 @@
 # Investigation evaluation results
 
+## 9 December 2026 verification
+
+On the existing frozen pipeline `1bb9973f6448`, the deterministic comparison again passed **5/5** with 4/4 expected mechanisms and 1/1 appropriate abstention. The live Ollama hybrid passed **3/4** fresh mechanism cases at positions 24, 26, 28 and 31. It answered three correctly and abstained on the CPU-cap case. All four responses had valid structure and citations. There were zero provider failures, timeouts or fallbacks, 1,078 input tokens, 97 output tokens and 1.674 s p95. This sample contained no expected abstentions. The earlier compact release sample below keeps its two abstention checks and separate denominator.
+
+Development position 19 reproduced the autoscaler failure. Its provided log directly describes an admission rejection due to namespace quota, yet the model chose no supporting observation. The accepted output was a structured abstention with no transport or schema failure. The run kept the pipeline frozen and did not tune on missed sample labels.
+
+The compiled checkout workflow persisted a real Ollama report in 11.783 s from 16 supplied evidence entries and seven read-only tools. The report correctly quoted a 1,216 ms request span and left the initiating cause open. This workflow established provider execution and exact source linkage. The span describes a symptom, so the run adds no successful root-cause diagnosis to the rubric. A duplicate investigation was denied, cancellation and its replacement stayed cancelled without persisted reports, and a separate simulated incident was stored and detected during inference. [Performance under inference](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+Reproduce the four fresh cases on the running local AI service using the same model, 75-second provider timeout and service authentication.
+
+```powershell
+.venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode live --configuration hybrid --dataset tests/ai-evaluation/heldout-release.json --case 24 --case 26 --case 28 --case 31 --output .runtime/expansion-fresh-hybrid.json
+```
+
+## 8 December 2026 verification
+
 Verified locally on 8 December 2026 with Ollama 0.21.2 and the installed `qwen2.5-coder:7b` model on an NVIDIA RTX 3050 laptop GPU with 6 GB of VRAM. All fixture telemetry is simulated. The release corpus adds 18 development and 32 originally held-out scenarios to the original five and the eight previously reviewed cases. The comparison used four common cases and an eight-case extended hybrid sample. A second frozen pipeline ran ten cases after a conflict-handling fix. The release pipeline uses compact provider-side references and ran on six fresh mechanism cases plus two previously evaluated abstention cases. The offline configurations ran on supplied evidence. Their scores do not measure the live planner or retrieval ranking.
 
 ## Recorded comparison

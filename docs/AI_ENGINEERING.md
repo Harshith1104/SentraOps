@@ -42,6 +42,8 @@ The assistant stores threads per workspace and user and displays the latest 30 c
 
 ## Evaluation
 
+The 9 December frozen run adds a fresh four-case result to the existing **AI Investigations** benchmark table. The read-only service health tool can use the bounded Impact graph to select scoped neighboring services. Evaluation fixtures and live workspace runs are recorded separately. [Latest results and reproduction](AI_EVALUATION_RESULTS.md)
+
 ```sh
 python tests/ai-evaluation/evaluate.py --mode deterministic
 python tests/ai-evaluation/evaluate.py --mode live --url http://127.0.0.1:8000

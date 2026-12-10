@@ -1,5 +1,39 @@
 # SentraOps final delivery report
 
+## Engineering expansion · 9 December 2026
+
+Sentra Command retains its operational status strip, service topology, keyboard search, evidence inspector, three-column investigation workspace and responsive layout. The six engineering additions fit the existing workspace.
+
+| Addition    | Verified behavior                                                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Reliability | Counts eligible requests, excludes pre-revision observations and tracks paired burn windows. Two worker ticks produced one episode and one notification.                                                                       |
+| Trace       | Two independent local HTTP services recorded a shared trace with a parent-child relationship and a correlated log. The waterfall also displays the observed failure response.                                                  |
+| Impact      | A simulated inventory database fault showed direct checkout and catalog dependents and transitive gateway impact. Declared edges, trace-derived edges and confirmed failures have separate evidence.                           |
+| Change      | A recorded deployment showed a possible regression from 0% to 50% errors in the scenario. A service-filtered dashboard excluded another application's release markers. Signed GitHub delivery used authenticated fixtures.     |
+| Resolve     | A scoped worker verified all 32 healthy simulated requests after bound administrator approval. A mismatched approval, engineer approval and repeat execution were denied.                                                      |
+| Replay      | Keyboard controls reconstructed recorded events from detection through resolution and opened the inspector. Integration checked ordering, audit visibility and cross-tenant denial. Chromium also exercised mobile light mode. |
+
+**Verification.** 74 automated tests passed locally across 29 unit, 12 live integration, 8 Chromium and 25 Python checks. The separate deterministic evaluation passed 5/5. Lint, typecheck, frontend and backend builds passed, and npm and Python audits returned zero known vulnerabilities. Chromium covered 1920, 1440, 1280, 768 and 390 px layouts. Axe reported zero violations across ten checks including 320 px navigation. Firefox, WebKit and assistive technologies were outside this verified matrix.
+
+**Performance.** The two idle 10,000-observation runs measured 61.03–67.94 ms dashboard p95 versus 57.27 ms in the redesign baseline. The 800-observation runs measured 27.00–36.42 ms versus 27.23 ms. The 10,000-observation run alongside local Ollama completed with zero errors at 102.61 ms p95. Every benchmark observation was stored. Landing JavaScript was 122,131 encoded bytes and mobile Lighthouse performance was 96. The prior 100,000-observation run remains the scale reference. [Workloads, query plans and limits](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
+**AI.** The unchanged compact hybrid passed 3/4 fresh mechanism cases, with one incorrect abstention and 4/4 valid citations and structured outputs. No provider error, timeout or fallback occurred. Earlier matched configuration and abstention comparisons keep their own denominators. The separately exercised checkout job took 11.783 s and accurately quoted a delayed span. Its initiating cause remained unresolved. [Evaluation and commands](AI_EVALUATION_RESULTS.md)
+
+**Release.** The prior AI release was recovered as `62cd17e`. The feature series includes `b6ec76c` (Reliability), `e54349e` (Trace), `877901f` (Impact), `eb0101c` (Change), `85519d8` (Resolve) and `5f21ddc` (Replay). Both GitHub jobs passed for Replay, including the containerized feature workflow and storage verification after restart. Local Docker execution still requires a daemon. Hosted configuration is prepared for an authorized host with private MongoDB and Redis and TLS. No public instance was provisioned. [Repository](https://github.com/Harshith1104/SentraOps) · [GitHub Actions](https://github.com/Harshith1104/SentraOps/actions) · [Hosted prerequisites](DEPLOYMENT.md)
+
+Run from the repository root on Windows.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/setup.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Sample
+```
+
+Open [SentraOps](http://127.0.0.1:5173), [API documentation](http://127.0.0.1:5173/api/docs/) or the [sample readiness endpoint](http://127.0.0.1:4100/health). Follow the simulated release, fault, trace, investigation, recovery and replay in the [demo guide](DEMO_GUIDE.md).
+
+[Reliability](screenshots/expansion/reliability-1440.png) · [Trace](screenshots/expansion/trace-1440.png) · [Impact](screenshots/expansion/impact-1440.png) · [Deployment](screenshots/expansion/deployment-impact-1440.png) · [Recovery](screenshots/expansion/remediation-1440.png) · [Replay](screenshots/expansion/replay-1440.png) · [Mobile replay](screenshots/expansion/replay-light-390.png)
+
+**Remaining boundaries.** Hosted TLS, external provider integrations, full backup and restore tests, deeper fault injection, statistical anomaly detection, and expanded operational AI metrics remain open. Resolve supports the isolated simulation. Trace collection supports the SDK ingest path and separate optional OTLP export. [Known issues](KNOWN_ISSUES.md)
+
 ## AI release verification · 8 December 2026
 
 The release preserves the existing Sentra Command investigation workstation and adds verified source selection, explicit conflict abstention, compact provider references, resumable evaluation, a measured lexical reranking change and a benchmark panel sourced from validated records. Local Ollama and credential-free deterministic workflows both persisted tenant-scoped reports. The release hybrid passed 7/8, with 5/6 fresh mechanism cases, 2/2 appropriate abstention checks and 8/8 valid structured results. Earlier pipeline results remain recorded separately. [Comparison and reproducibility](AI_EVALUATION_RESULTS.md)

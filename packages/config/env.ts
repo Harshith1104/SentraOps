@@ -29,6 +29,7 @@ const schema = z.object({
     .regex(/^[a-zA-Z0-9_-]+$/)
     .default("sentraops"),
   TRUST_PROXY: z.enum(["true", "false"]).default("false"),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(1).max(2).default(1),
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().default("SentraOps <sentraops@example.invalid>"),
   GITHUB_CLIENT_ID: z.string().optional(),

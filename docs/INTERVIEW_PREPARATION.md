@@ -16,4 +16,8 @@ Use the [delivery report](FINAL_DELIVERY_REPORT.md) to quote measured integratio
 
 **What limits hallucinations?** The agent uses bounded context, a structured contract and explicit abstention. A report needs direct observed evidence to reach investigated status. Citation validation checks record identity. Human reviewers assess whether the evidence supports the inference.
 
+**How do you explain operational risk?** Follow a failing inventory request in a two-service trace, show the declared checkout and gateway dependents, then compare error rates around a recorded deployment. Explain which facts are observed and which conclusions are hypotheses. Use an objective’s explicit window and sample count to explain the error budget.
+
+**What makes supervised recovery safe?** Use an approved demo run to explain persisted parameters and expiry, role rechecks, a unique execution slot, a fixed worker action and verification of the stored observations. Replay shows the approval and result from those records with read-only controls.
+
 **How do failures and scale change the design?** Retry idempotent async jobs with capped exponential backoff. Move expensive window aggregates to precomputed rollups as volume grows. Shard detection by service, meter ingestion by tenant, and add durable outboxes for database-to-queue transitions. Improve reliability with monitored backups, load-tested worker settings, and staged deployments behind TLS. [System design](SYSTEM_DESIGN.md) · [Security](SECURITY.md) · [AWS](DEPLOYMENT.md)

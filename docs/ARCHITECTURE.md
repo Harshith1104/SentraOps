@@ -26,3 +26,9 @@ flowchart TB
 **Dashboard reads.** Express aggregates active incident counts by severity and joins recent investigation metadata to a tenant-scoped incident. The API returns titles, services, dates and states for the feed. The report and its evidence stay on their existing scoped routes.
 
 **Signals.** The API exports aggregate process and request metrics on a private interface. FastAPI publishes investigation duration and outcomes. A preloaded Node OpenTelemetry SDK instruments HTTP and exports OTLP traces when configured. Product telemetry and platform health are separate data paths. [Collector configuration](https://opentelemetry.io/docs/collector/configuration/)
+
+**Reliability.** Scoped indexed request aggregation calculates budget consumption and both short and long burn windows from stored measurements. Scheduled jobs use a unique open episode and deduplicated notices. Objective revisions establish a new observation cutoff. [Reliability](RELIABILITY.md)
+
+**Trace and Impact.** The SDK preserves W3C parent identities across requests. Trace retrieval reads capped spans and linked log records. Impact walks declared and observed relationships separately in a scoped, bounded graph and confirms health independently. Investigation tools can read that scoped result. [Tracing](TRACING.md)
+
+**Change, Resolve and Replay.** Deployments compare fixed before and after observation windows. In demo workspaces, Resolve stores the proposed parameters, preflight, bound approval and bounded worker results. Replay merges scoped lifecycle, release, request, investigation and action records using timestamp and stable IDs. A single forward scan reconstructs each cursor state. Existing incident status rows are used when a historical transition is recoverable from the stored detail. Missing history stays unavailable.

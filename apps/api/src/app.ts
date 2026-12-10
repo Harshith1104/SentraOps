@@ -42,7 +42,7 @@ const durations = new Histogram({
 export function createApp() {
   const app = express();
   app.disable("x-powered-by");
-  if (env.TRUST_PROXY === "true") app.set("trust proxy", 1);
+  if (env.TRUST_PROXY === "true") app.set("trust proxy", env.TRUST_PROXY_HOPS);
   app.use(
     pinoHttp({
       logger,

@@ -44,6 +44,28 @@ try {
   await audit("Light log inspector");
   await page.keyboard.press("Escape");
   await nav.getByRole("link", { name: "Overview", exact: true }).click();
+  await nav.getByRole("link", { name: "Reliability", exact: true }).click();
+  await page.getByRole("heading", { name: "Inventory request availability" }).waitFor();
+  await audit("Light reliability objective");
+  await nav.getByRole("link", { name: "Traces", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Recorded traces" })
+    .getByRole("button")
+    .first()
+    .click();
+  await page.getByRole("region", { name: "Request waterfall" }).waitFor();
+  await audit("Light trace waterfall");
+  await nav.getByRole("link", { name: "Demo Lab", exact: true }).click();
+  await page.getByRole("button", { name: "Trigger database timeout" }).click();
+  await page.getByRole("link", { name: "Open detected incident" }).click();
+  await page.getByRole("button", { name: "Replay", exact: true }).click();
+  await page.getByRole("slider", { name: "Replay position" }).waitFor();
+  await audit("Light incident replay");
+  await page.getByRole("button", { name: "Inspect event" }).click();
+  await page.getByRole("dialog").waitFor();
+  await audit("Light replay inspector");
+  await page.keyboard.press("Escape");
+  await nav.getByRole("link", { name: "Overview", exact: true }).click();
   await page.setViewportSize({ width: 320, height: 720 });
   await page.getByRole("heading", { name: "Overview", exact: true }).waitFor();
   const mobileFits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);

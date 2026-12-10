@@ -86,9 +86,39 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: docker compose --profile sample --profile monitoring config --quiet
+      - name: Validate the hosted Compose override
+        env:
+          COMPOSE_WEB_ORIGINS: https://fixture.example.test
+          COMPOSE_MONGO_URL: mongodb://mongo.fixture.test:27017/sentraops
+          COMPOSE_REDIS_URL: rediss://redis.fixture.test:6379
+          JWT_SECRET: fixture-compose-jwt-unused-outside-config
+          AI_SHARED_SECRET: fixture-compose-ai-unused-outside-config
+          WEBHOOK_ENCRYPTION_SECRET: fixture-compose-encryption-unused-outside-config
+          QUEUE_PREFIX: compose-fixture
+        run: |
+          config="$(docker compose -f docker-compose.yml -f infrastructure/docker/hosted.compose.yml config --services)"
+          test "$(echo "$config" | sort | tr '\n' ' ')" = "ai api web worker "
       - run: docker compose --profile sample up --build --wait --wait-timeout 120
       - name: Verify the simulated workflow through the containerized proxy
         run: npm run e2e -- --grep "runs a simulated incident"
+      - name: Verify readiness and reconnect during an isolated Redis outage
+        run: |
+          check_readiness() {
+            docker compose exec -T "$1" node -e "fetch('http://127.0.0.1:$2/ready',{
+              signal:AbortSignal.timeout(3000)
+            }).then(r=>process.exit(r.status===$3?0:1)).catch(()=>process.exit(1))"
+          }
+          docker compose stop redis
+          for attempt in {1..10}; do
+            if check_readiness api 4000 503 && check_readiness worker 4001 503; then break; fi
+            sleep 1
+          done
+          check_readiness api 4000 503
+          check_readiness worker 4001 503
+          docker compose start redis
+          docker compose --profile sample up --wait --wait-timeout 120
+          check_readiness api 4000 200
+          check_readiness worker 4001 200
       - name: Verify persisted observations and resolution after restart
         run: |
           state() {
