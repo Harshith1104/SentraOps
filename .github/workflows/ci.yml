@@ -219,7 +219,7 @@ jobs:
           bash scripts/free-demo.sh compose up -d --no-build --wait --wait-timeout 120
           bash scripts/free-demo.sh compose exec -T mongo sh -ec '
             mongosh --quiet admin --username "$MONGO_INITDB_ROOT_USERNAME" --password "$MONGO_INITDB_ROOT_PASSWORD" --eval \
-              "const active = db.getSiblingDB(\"sentraops_demo\"); const restored = db.getSiblingDB(\"sentraops_demo_restore_ci\"); const ids = (database) => database.organizations.find({demo:true}).sort({_id:1}).map((org) => org._id); if (ids(active).length !== 2 || JSON.stringify(ids(active)) !== JSON.stringify(ids(restored))) quit(1);"
+              "const active = db.getSiblingDB(\"sentraops_demo\"); const restored = db.getSiblingDB(\"sentraops_demo_restore_ci\"); const ids = (database) => database.organizations.find({demo:true}).sort({_id:1}).toArray().map((org) => org._id); if (ids(active).length !== 2 || JSON.stringify(ids(active)) !== JSON.stringify(ids(restored))) quit(1);"
           '
       - name: Stop smoke-test services
         if: always()
