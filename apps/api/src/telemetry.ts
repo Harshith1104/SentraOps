@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { Router } from "express";
 import { env } from "../../../packages/config/env.js";
 import { rateLimit } from "express-rate-limit";
@@ -227,7 +228,12 @@ const cleanAttributes = (attributes?: TelemetryEvent["attributes"]) =>
       )
       .map(([key, value]) => [key, typeof value === "string" ? redactText(value) : value]),
   );
-export async function enqueueTelemetry(orgId: string, appId: string, events: TelemetryEvent[]) {
+export async function enqueueTelemetry(
+  orgId: string,
+  appId: string,
+  events: TelemetryEvent[],
+  durable = true,
+) {
   const serviceIds = [...new Set(events.map((entry) => entry.serviceId))];
   if (
     (await Services.countDocuments({ orgId, appId, _id: { $in: serviceIds } })) !==
@@ -254,7 +260,13 @@ export async function enqueueTelemetry(orgId: string, appId: string, events: Tel
     ...(event.span ? { span: { ...event.span, name: redactText(event.span.name) } } : {}),
   }));
   const jobId = hash(orgId + appId + [...unique.keys()].sort().join(""));
-  await queue.add("telemetry", { orgId, appId, events: cleaned }, { jobId });
+  if (durable)
+    await enqueueWork(
+      "telemetry",
+      { orgId, appId, events: cleaned },
+      { jobId, observedAt: cleaned[0]?.timestamp },
+    );
+  else await queue.add("telemetry", { orgId, appId, events: cleaned }, { jobId });
   return jobId;
 }
 export const ingestion = Router();
@@ -280,7 +292,12 @@ ingestion.post(
     });
   },
 );
-export async function storeTelemetry(orgId: string, appId: string, events: TelemetryEvent[]) {
+export async function storeTelemetry(
+  orgId: string,
+  appId: string,
+  events: TelemetryEvent[],
+  scheduleDetection = true,
+) {
   const [org, services] = await Promise.all([
     Orgs.findById(orgId).lean(),
     Services.find({
@@ -332,7 +349,8 @@ export async function storeTelemetry(orgId: string, appId: string, events: Telem
         { $max: { lastHeartbeat: newest.at } },
       );
   }
-  await queue.add("detect", { orgId, serviceIds: services.map((service) => service._id) });
+  if (scheduleDetection)
+    await queue.add("detect", { orgId, serviceIds: services.map((service) => service._id) });
   await broadcast(orgId, "telemetry");
 }
 

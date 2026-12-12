@@ -223,7 +223,7 @@ jobs:
           '
       - name: Verify compact profile within the free instance limits
         run: |
-          docker build -f infrastructure/docker/Node.Dockerfile --target compact -t sentraops-compact-ci .
+          docker build -f Dockerfile --target compact -t sentraops-compact-ci .
           bash scripts/free-demo.sh compose stop web api worker
           set -a
           . ./.env.free-demo

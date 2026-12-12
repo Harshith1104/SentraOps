@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { Router } from "express";
 import { randomUUID } from "node:crypto";
 import { env } from "../../../packages/config/env.js";
@@ -20,16 +21,7 @@ import {
   Telemetry,
   type RemediationRecord,
 } from "./db.js";
-import {
-  audit,
-  broadcast,
-  duplicate,
-  findOr404,
-  hash,
-  HttpError,
-  parse,
-  queue,
-} from "./runtime.js";
+import { audit, broadcast, duplicate, findOr404, hash, HttpError, parse } from "./runtime.js";
 import { enqueueTelemetry } from "./telemetry.js";
 
 const requestCount = 32;
@@ -131,21 +123,21 @@ async function eligible(orgId: string, incidentId: string) {
 }
 
 async function enqueueExecution(orgId: string, remediationId: string) {
-  await queue.add(
+  await enqueueWork(
     "remediate",
     { orgId, remediationId },
     { jobId: "remediate-" + remediationId, priority: 5 },
   );
 }
 async function enqueueVerification(orgId: string, remediationId: string) {
-  await queue.add(
+  await enqueueWork(
     "verify-remediation",
     { orgId, remediationId },
     {
       jobId: "verify-remediation-" + remediationId,
       delay: 700,
       attempts: 8,
-      backoff: { type: "fixed", delay: 1000 },
+      retryMs: 1000,
       priority: 5,
     },
   );

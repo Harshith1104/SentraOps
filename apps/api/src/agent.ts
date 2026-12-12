@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { performance } from "node:perf_hooks";
 import { Router } from "express";
 import { z } from "zod";
@@ -32,7 +33,6 @@ import {
   findOr404,
   HttpError,
   parse,
-  queue,
   redactText,
 } from "./runtime.js";
 
@@ -132,7 +132,12 @@ export async function investigate(orgId: string, investigationId: string, attemp
   const permitted = async () => {
     if (!(await Members.exists(authorized)))
       throw new HttpError(403, "Investigator can no longer access this workspace.");
-    return !!(await Investigations.exists({ orgId, _id: investigationId, state: "running" }));
+    return !!(await Investigations.exists({
+      orgId,
+      _id: investigationId,
+      state: "running",
+      attempts: attempt,
+    }));
   };
   async function requestWhileAuthorized(route: "/plan" | "/investigate", payload: unknown) {
     if (env.AI_PROVIDER !== "deterministic")
@@ -452,7 +457,7 @@ export async function investigate(orgId: string, investigationId: string, attemp
     }
     tools.push({ tool, count: results.length, durationMs: Math.round(performance.now() - before) });
     await Investigations.updateOne(
-      { orgId, _id: investigationId, state: "running" },
+      { orgId, _id: investigationId, state: "running", attempts: attempt },
       { $set: { tools } },
     );
     await broadcast(orgId, "incidents");
@@ -481,7 +486,7 @@ export async function investigate(orgId: string, investigationId: string, attemp
     }
   }
   const completed = await Investigations.updateOne(
-    { orgId, _id: investigationId, state: "running" },
+    { orgId, _id: investigationId, state: "running", attempts: attempt },
     {
       $set: {
         state: "completed",
@@ -524,7 +529,7 @@ async function enqueueCompletion(
     },
     { upsert: true },
   );
-  await queue.add(
+  await enqueueWork(
     "notify",
     {
       orgId,

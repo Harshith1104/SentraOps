@@ -317,7 +317,7 @@ export interface Incident {
   recoveredAt?: string;
   resolvedAt?: string;
   resolution?: string;
-  reportState?: "pending" | "ready";
+  reportState?: "pending" | "ready" | "failed";
 }
 export interface LogEvent extends Omit<TelemetryEvent, "timestamp"> {
   _id: string;

@@ -1,5 +1,6 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { Incidents, Investigations, Reports, Timeline, type IncidentRecord } from "./db.js";
-import { broadcast, findOr404, queue } from "./runtime.js";
+import { broadcast, findOr404 } from "./runtime.js";
 
 const safeMarkdown = (value: string) => value.replace(/[<>]/g, "").replace(/\r/g, "");
 export async function assembleReport(incident: IncidentRecord) {
@@ -54,7 +55,7 @@ export async function assembleReport(incident: IncidentRecord) {
   return { markdown, snapshot: { incident, timeline, investigation } };
 }
 export const enqueueReport = (orgId: string, incidentId: string) =>
-  queue.add("report", { orgId, incidentId }, { jobId: "report-" + incidentId });
+  enqueueWork("report", { orgId, incidentId }, { jobId: "report-" + incidentId });
 export async function generateReport(orgId: string, incidentId: string) {
   const incident = await findOr404(
     Incidents.findOne({ orgId, _id: incidentId, status: "resolved" }).lean(),

@@ -51,6 +51,7 @@ COPY scripts/compact-demo.mjs /app/
 COPY infrastructure/docker/nginx.conf /etc/nginx/conf.d/default.conf
 RUN ln -s python3.12 /usr/local/bin/python \
     && ldconfig \
+    && sed -i -E 's/^[[:space:]]*worker_processes[[:space:]]+[^;]+;/worker_processes 1;/' /etc/nginx/nginx.conf \
     && sed -i 's|http://api:4000|http://127.0.0.1:4000|g; /location \/api\//i\    location = /__ready { proxy_pass http://127.0.0.1:4002/; }\n' /etc/nginx/conf.d/default.conf \
     && /opt/sentraops/bin/python -c "import ssl, fastapi, uvicorn" \
     && node --version

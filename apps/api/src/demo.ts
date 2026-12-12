@@ -1,3 +1,4 @@
+import { durableJobsEnabled, durableReceipt, enqueueWork } from "./durable-jobs.js";
 import { randomUUID } from "node:crypto";
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
@@ -97,6 +98,18 @@ demoRouter.get("/demo/runs/:jobId", async (req, res) => {
   ensureEnabled();
   if (!req.tenant.demo) throw new HttpError(404, "Demo run unavailable.");
   const jobId = parse(z.string().regex(/^[a-f\d]{64}$/), req.params.jobId);
+  if (durableJobsEnabled) {
+    const receipt = await durableReceipt(req.tenant.orgId, jobId);
+    if (receipt) {
+      const status: DemoRunStatus = {
+        state: receipt.state === "running" ? "processing" : receipt.state,
+        queuedAt: receipt.createdAt.toISOString(),
+        observedAt: receipt.observedAt,
+      };
+      res.json(status);
+      return;
+    }
+  }
   const job = await queue.getJob(jobId);
   if (!job || job.name !== "telemetry" || job.data.orgId !== req.tenant.orgId)
     throw new HttpError(404, "Demo run unavailable.");
@@ -250,7 +263,7 @@ async function initializeDemo(orgId: string) {
       state: "pending",
     });
     await Versions.create({ orgId, documentId: document._id, ...playbook, version: 1 });
-    await queue.add(
+    await enqueueWork(
       "index",
       { orgId, documentId: document._id, version: 1 },
       { jobId: "index-" + document._id + "-1" },
@@ -274,6 +287,6 @@ export async function tickDemo() {
     const services = await Services.find({ orgId: org._id, appId: app._id }).limit(20).lean();
     const at = Date.now() - 1000;
     const events = services.flatMap((service) => makeSamples(service._id, service.name, at, 3));
-    if (events.length) await enqueueTelemetry(org._id, app._id, events);
+    if (events.length) await enqueueTelemetry(org._id, app._id, events, false);
   }
 }

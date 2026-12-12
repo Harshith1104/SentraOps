@@ -37,6 +37,45 @@ const org = { orgId: required };
 const expiry: Index = [{ expiresAt: 1 }, { expireAfterSeconds: 0 }];
 const recent: Index = [{ orgId: 1, createdAt: -1 }];
 
+export const DurableJobs = model<
+  Tenant & {
+    namespace: string;
+    queue: "operations" | "ai";
+    kind: string;
+    payload?: Record<string, unknown>;
+    state: "queued" | "running" | "stored" | "failed";
+    attempts: number;
+    maxAttempts: number;
+    retryMs: number;
+    priority?: number;
+    readyAt: Date;
+    dispatchAt: Date;
+    leaseUntil?: Date;
+    expiresAt?: Date;
+    observedAt?: string;
+  }
+>(
+  "DurableJob",
+  {
+    orgId: required,
+    namespace: required,
+    queue: required,
+    kind: required,
+    payload: mixed,
+    state: required,
+    attempts: Number,
+    maxAttempts: Number,
+    retryMs: Number,
+    priority: Number,
+    readyAt: Date,
+    dispatchAt: Date,
+    leaseUntil: Date,
+    expiresAt: Date,
+    observedAt: String,
+  },
+  [[{ orgId: 1, namespace: 1, state: 1, dispatchAt: 1 }], expiry],
+);
+
 export const Users = model<
   RecordBase & {
     name: string;
@@ -312,7 +351,7 @@ export type IncidentRecord = Tenant & {
   resolvedAt?: Date;
   resolution?: string;
   sample?: Record<string, number>;
-  reportState?: "pending" | "ready";
+  reportState?: "pending" | "ready" | "failed";
 };
 export const Incidents = model<IncidentRecord>(
   "Incident",

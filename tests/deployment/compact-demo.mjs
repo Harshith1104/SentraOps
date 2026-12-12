@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { setTimeout as pause } from "node:timers/promises";
 
 const endpoint = "http://127.0.0.1:15173";
 const origin = "https://demo.example.test";
-const request = (path, token, body) =>
+const request = (path, token, body, method = body === undefined ? "GET" : "POST") =>
   fetch(endpoint + path, {
-    method: body === undefined ? "GET" : "POST",
+    method,
     headers: {
       origin,
       ...(token ? { authorization: `Bearer ${token}` } : {}),
@@ -28,6 +29,28 @@ const ready = () =>
   request("/__ready").then(
     (res) => res.ok,
     () => false,
+  );
+const docker = (...args) =>
+  execFileSync("docker", args, { encoding: "utf8", timeout: 70000 }).trim();
+const fixture = (script, ...args) =>
+  docker("exec", "sentraops-compact-ci", "node", "--input-type=module", "-e", script, ...args);
+const queueCommand = (action) =>
+  fixture(
+    `
+    import { Queue } from "bullmq";
+    import { Redis } from "ioredis";
+    if (process.env.QUEUE_PREFIX !== "sentraops-compact-ci") throw new Error("Unsafe queue target");
+    const redis = new Redis(process.env.REDIS_URL);
+    const queue = new Queue("sentraops-compact-ci-ai", { connection: redis });
+    try {
+      if (process.argv[1] === "pause") await queue.pause();
+      else if (process.argv[1] === "erase") await queue.obliterate({ force: true });
+    } finally {
+      await queue.close();
+      redis.disconnect();
+    }
+  `,
+    action,
   );
 await until(ready, "all compact services to become ready", 180);
 const landing = await request("/");
@@ -81,6 +104,7 @@ const incident = await until(async () => {
   ).json();
   return items.find((entry) => entry.title === "Database connectivity failure");
 }, "persisted simulated incident");
+queueCommand("pause");
 const investigation = await request(
   root + "/incidents/" + incident._id + "/investigations",
   session.token,
@@ -88,6 +112,7 @@ const investigation = await request(
 );
 assert.equal(investigation.status, 202);
 const { _id: reportId } = await investigation.json();
+queueCommand("erase");
 const reportPath = root + "/investigations?record=" + reportId;
 const report = await until(async () => {
   const [record] = await (await request(reportPath, session.token)).json();
@@ -97,8 +122,63 @@ const report = await until(async () => {
 assert.equal(report.mode, "deterministic");
 assert.ok(report.report.hypotheses.some((entry) => entry.supporting.length > 0));
 
-const docker = (...args) =>
-  execFileSync("docker", args, { encoding: "utf8", timeout: 70000 }).trim();
+const remediationPath = root + "/incidents/" + incident._id + "/remediations";
+const proposalResult = await request(remediationPath, session.token, {
+  action: "restore_simulated_service",
+  requestId: randomUUID(),
+  investigationId: reportId,
+});
+assert.equal(proposalResult.status, 201);
+const proposal = await proposalResult.json();
+const decisionPath = root + "/remediations/" + proposal._id;
+assert.equal(
+  (await request(decisionPath, session.token, { action: "validate" }, "PATCH")).status,
+  200,
+);
+assert.equal(
+  (
+    await request(
+      decisionPath,
+      session.token,
+      { action: "approve", binding: proposal.binding },
+      "PATCH",
+    )
+  ).status,
+  200,
+);
+const recovered = await until(async () => {
+  const [state] = await (await request(remediationPath, session.token)).json();
+  assert.notEqual(state?.state, "failed");
+  return state?.state === "succeeded" ? state : undefined;
+}, "persisted simulated recovery");
+assert.equal(recovered.verification.healthyRequests, 32);
+
+const replay = `
+  import mongoose from "mongoose";
+  import { DurableJobs } from "./dist/apps/api/src/db.js";
+  const [orgId, remediationId, command] = process.argv.slice(1);
+  if (process.env.QUEUE_PREFIX !== "sentraops-compact-ci") throw new Error("Unsafe replay target");
+  await mongoose.connect(process.env.MONGO_URL, { autoIndex: false });
+  const scope = { orgId, namespace: process.env.QUEUE_PREFIX, kind: "remediate", state: "stored" };
+  if (command === "reset") {
+    const { matchedCount } = await DurableJobs.updateOne(scope, {
+      $set: { state: "queued", dispatchAt: new Date(), readyAt: new Date(), payload: { remediationId } },
+      $unset: { expiresAt: 1 },
+    });
+    if (matchedCount !== 1) throw new Error("Missing completed remediation job");
+  } else {
+    console.log(await DurableJobs.countDocuments({ ...scope, attempts: 2 }));
+  }
+  await mongoose.disconnect();
+`;
+fixture(replay, session.orgId, proposal._id, "reset");
+await until(
+  () => fixture(replay, session.orgId, proposal._id, "check") === "1",
+  "worker to acknowledge duplicate delivery",
+);
+const [afterReplay] = await (await request(remediationPath, session.token)).json();
+assert.deepEqual(afterReplay.history, recovered.history);
+assert.deepEqual(afterReplay.verification, recovered.verification);
 console.log(
   "Compact container memory peak (bytes):",
   docker("exec", "sentraops-compact-ci", "cat", "/sys/fs/cgroup/memory.peak"),
@@ -109,5 +189,5 @@ const [restored] = await (await request(reportPath, session.token)).json();
 assert.equal(restored._id, reportId);
 assert.equal(restored.state, "completed");
 console.log(
-  "Compact readiness, WebSocket upgrade, isolated guests, queue execution and restart persistence verified.",
+  "Compact readiness, WebSocket upgrade, queue-loss recovery, duplicate remediation safety and restart persistence verified.",
 );

@@ -1,5 +1,10 @@
 # Implementation status
 
+## Durable job recovery · 13 December 2026
+
+- Render Hobby billing was confirmed by the account owner with no payment method. Atlas accepted one AWS Singapore M0 request. Public readiness and end-to-end hosted acceptance are pending.
+- The MongoDB ledger and tenant-scoped worker leases passed five disposable integration tests covering Redis publication failure and reconnect, queue-state loss, simultaneous reconciliation, interruption, terminal retries, and expired guests. The two existing worker lanes and deterministic provider remain in use. [Deployment and recovery design](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+
 ## Compact deployment checkpoint · 13 December 2026
 
 - Validated Railway, Vercel, Atlas, Aiven and Render sessions. Render's existing workspace was empty and Atlas Project 0 had no clusters. Render CLI validated the compact Free Blueprint. All three GitHub Actions jobs passed for `d3f7676`. The compact container peaked at 257,806,336 bytes under the 512 MB and 0.1 CPU limits. CI verified readiness, WebSocket upgrade, isolated guests, both queues, a cited deterministic report and report persistence after restart. The separate OCI Compose backup and isolated restore passed in the same run. [CI run](https://github.com/Harshith1104/SentraOps/actions/runs/49035933814)

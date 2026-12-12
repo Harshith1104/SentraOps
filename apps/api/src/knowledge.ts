@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { Router } from "express";
 import { z } from "zod";
 import { env } from "../../../packages/config/env.js";
@@ -5,7 +6,7 @@ import { id, type Evidence } from "../../../packages/shared/contracts.js";
 import { Chunks, Documents, Versions } from "./db.js";
 import { requireRole } from "./auth.js";
 import { localEmbeddings, vectorCosine } from "./local-embeddings.js";
-import { audit, broadcast, findOr404, HttpError, parse, queue, redactText } from "./runtime.js";
+import { audit, broadcast, findOr404, HttpError, parse, redactText } from "./runtime.js";
 
 const investigationFailure = z.object({
   detail: z.object({
@@ -441,7 +442,7 @@ knowledgeRouter.post("/knowledge", requireRole("engineer"), async (req, res) => 
 });
 async function enqueueDocument(orgId: string, documentId: string, version: number) {
   try {
-    await queue.add(
+    await enqueueWork(
       "index",
       { orgId, documentId, version },
       { jobId: "index-" + documentId + "-" + version },

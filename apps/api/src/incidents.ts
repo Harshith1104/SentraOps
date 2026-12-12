@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { Router } from "express";
 import { z } from "zod";
 import { env } from "../../../packages/config/env.js";
@@ -30,7 +31,6 @@ import {
   HttpError,
   logger,
   parse,
-  queue,
   redactText,
 } from "./runtime.js";
 import { requireRole } from "./auth.js";
@@ -244,7 +244,7 @@ incidentRouter.patch("/incidents/:incidentId", requireRole("engineer"), async (r
     audit(orgId, action, detail, req.identity.userId, incidentId),
   ]);
   if (input.assigneeId && current.assigneeId !== input.assigneeId)
-    await queue.add("notify", {
+    await enqueueWork("notify", {
       orgId,
       incidentId,
       title: "Assigned: " + incident.title,
@@ -322,10 +322,10 @@ incidentRouter.post(
       throw error;
     }
     try {
-      await aiQueue.add(
+      await enqueueWork(
         "investigate",
         { orgId, investigationId: record._id },
-        { jobId: "investigation-" + record._id, attempts: 2 },
+        { jobId: "investigation-" + record._id, lane: "ai", attempts: 2 },
       );
     } catch (error) {
       await Investigations.updateOne(

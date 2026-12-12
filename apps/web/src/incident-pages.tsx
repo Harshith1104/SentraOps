@@ -558,6 +558,12 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
               {incident.reportState === "pending" && (
                 <p className="muted">Archiving the resolution snapshot…</p>
               )}
+              {incident.reportState === "failed" && (
+                <p className="muted">
+                  The resolution snapshot could not be archived. The current incident report is
+                  still available.
+                </p>
+              )}
               <button className="button secondary" onClick={() => window.print()}>
                 <Printer size={16} /> Print incident
               </button>

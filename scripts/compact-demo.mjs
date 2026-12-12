@@ -1,5 +1,9 @@
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
+
+const renderSecrets = "/etc/secrets/sentraops.env";
+if (existsSync(renderSecrets)) process.loadEnvFile(renderSecrets);
 
 const shared = {
   ...process.env,

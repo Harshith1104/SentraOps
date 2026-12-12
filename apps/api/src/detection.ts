@@ -1,3 +1,4 @@
+import { enqueueWork } from "./durable-jobs.js";
 import { randomUUID } from "node:crypto";
 import { type Rule } from "../../../packages/shared/contracts.js";
 import {
@@ -10,7 +11,7 @@ import {
   type IncidentRecord,
   type Observation,
 } from "./db.js";
-import { broadcast, duplicate, queue } from "./runtime.js";
+import { broadcast, duplicate } from "./runtime.js";
 import { isError, percentile } from "./telemetry.js";
 
 const definition: Record<Rule["kind"], [number, number, number, Rule["severity"], string]> = {
@@ -346,7 +347,7 @@ async function ensureDetectionHistory(incident: IncidentRecord) {
     ),
   ]);
   if (severity === "critical")
-    await queue.add(
+    await enqueueWork(
       "notify",
       { orgId, incidentId, title: serviceName + " · " + title, dedupe: "critical-" + incidentId },
       { jobId: "notice-" + incidentId },
