@@ -1,5 +1,12 @@
 # Implementation status
 
+## Hyderabad activation · 13 December 2026
+
+- Validated and refreshed the OCI session. Read-only inventory confirmed Hyderabad AD-1, one existing VCN and subnet, zero instances, boot volumes, block volumes and public IPs, and sufficient Always Free allocation for the requested size.
+- The single `--capacity-attempts 1` launch for `VM.Standard.A1.Flex` with 2 OCPUs, 12 GB RAM and 64 GB Balanced boot storage was rejected for insufficient A1 host capacity. HTTPS and hosted smoke tests remain pending. [Deployment checkpoint](DEPLOYMENT.md#hyderabad-cli-provisioning)
+- Added a resumable PowerShell activation procedure with explicit Free Tier and creation confirmation, pinned SSH host verification, HTTPS checks and rollback to the verified release. This documentation pass made no OCI launch.
+- Updated the README and interview guide with release-scoped measurements. Two focused local Chromium tests passed for the simulated incident walkthrough, dashboard and mobile navigation. Reviewed rendered views and kept the application unchanged.
+
 ## Final release verification · 12 December 2026
 
 - Validated the Oracle browser-authenticated CLI session and fixed SDK keyword arguments for boot and block volume inventory. The live apply created the dedicated restricted network and reached Oracle's bounded compute retry. Hyderabad AD-1 rejected both sizes. The follow-up inventory confirmed zero VMs, boot volumes, block volumes and public IPs. [Deployment checkpoint](DEPLOYMENT.md#hyderabad-cli-provisioning)

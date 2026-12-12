@@ -4,60 +4,157 @@
 
 ### Hyderabad CLI provisioning
 
-On 12 December 2026 the authenticated tenancy inventory confirmed Hyderabad AD-1, the A1 shape and unused compute and volume allocations. The provisioning run created the dedicated VCN, Internet Gateway, route, restricted security list and public subnet. Oracle reported insufficient A1 host capacity for 2 OCPUs / 12 GB and 1 OCPU / 6 GB. One final 2-OCPU launch received the same result. The follow-up inventory confirmed zero VMs, volumes and public IP addresses. OCI's usage API reported zero cost entries at the time of the query. Public DNS, HTTPS and hosted acceptance are pending a running host.
+Public activation is pending A1 capacity in Hyderabad AD-1. The 13 December 2026 check found one existing VCN and subnet, zero instances, volumes or public IPs, and room for the intended Always Free configuration. Oracle rejected the single 2-OCPU / 12-GB A1 launch for insufficient host capacity. The ARM64 deployment profile, guest isolation, restart persistence and backup restoration passed the [verified release CI](https://github.com/Harshith1104/SentraOps/actions/runs/48990968588).
 
-The PowerShell workstation uses Oracle OCI CLI in an isolated user environment. Sign in through Oracle's browser prompt. Confirm the tenancy's Free Tier status in OCI before applying any resources. Account credentials and temporary tokens stay in Oracle's local configuration directory. [Oracle CLI sign-in](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clitoken.htm)
+**1. Validate the session and inventory the tenancy.** Run in Windows PowerShell from the SentraOps checkout. If validation fails, complete Oracle's browser sign-in yourself. [OCI CLI sessions](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clitoken.htm)
 
 ```powershell
-$cli = Join-Path $env:LOCALAPPDATA 'SentraOps\oci-cli\Scripts'
-& (Join-Path $cli 'oci.exe') session authenticate --region ap-hyderabad-1 --tenancy-name harshith1104 --profile-name SENTRAOPS
-& (Join-Path $cli 'oci.exe') session validate --region ap-hyderabad-1 --auth security_token --profile SENTRAOPS
-& (Join-Path $cli 'python.exe') scripts/oci-free-demo.py
-& (Join-Path $cli 'python.exe') scripts/oci-free-demo.py --apply --free-tier-confirmed --ssh-cidr 'YOUR_PUBLIC_IPV4/32' --public-key "$env:USERPROFILE\.ssh\sentraops_oci.pub"
-```
-
-The first invocation inventories Hyderabad resources and checks aggregate quotas. Apply connects only to the named tenancy and home region and uses at most three attempts for explicit capacity errors. Use `--capacity-attempts 1` for a single follow-up check. The script checks for an existing server and changes in boot volumes between attempts. The dedicated subnet admits TCP 22 from the operator's /32 and TCP 80 and 443 publicly. Verify the SSH host fingerprint against the OCI console before the first connection.
-
-Use one OCI Always Free `VM.Standard.A1.Flex` instance with Ubuntu 24.04 ARM64, 2 OCPUs, 12 GB RAM and a 64 GB boot volume. The current allowance is 1,500 OCPU-hours and 9,000 GB-hours per month, 200 GB total block storage and 10 TB monthly outbound transfer. The VM uses the account's eligible home region. Confirm shape capacity and the allocation in the OCI console before creating anything. Idle instances are eligible for reclamation and the free tier has no uptime SLA. This profile targets ₹0 per month on a Free Tier account within its allowances. [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
-
-The VM runs Caddy on the host and the existing Nginx frontend, API, operational and AI queues, deterministic AI service, authenticated MongoDB and persistent Redis in Docker Compose. The database and Redis are reachable only inside the project network. The frontend binds loopback. Log rotation, memory limits, two operational consumers and one AI consumer keep resource use bounded. Optional monitoring is excluded from this profile. MongoDB 7.0 is pinned for the ARM test path. It requires ARMv8.2-A or later. [MongoDB platform requirements](https://www.mongodb.com/docs/manual/administration/production-notes/)
-
-1. Create or sign in to your own Oracle Free Tier tenancy. Oracle may require card identity verification and a temporary authorization hold. Keep the tenancy on the Free Tier and select an Always Free A1 instance in its home region. Use an SSH public key generated on your machine. Share the VM hostname and authorize access using an existing SSH profile or an SSH public key. [Oracle signup](https://signup.cloud.oracle.com/) · [Free Tier eligibility and verification](https://www.oracle.com/cloud/free/faq/)
-2. Point an existing hostname or a free Duck DNS subdomain to the VM's public IPv4 address. Allow inbound TCP 80 and 443 in the cloud and host firewall. Restrict TCP 22 to the operator's IP. Install Docker Engine with the Compose plugin and Caddy. [Duck DNS](https://www.duckdns.org/) · [Docker on Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Caddy installation](https://caddyserver.com/docs/install)
-3. Check out the verified release on the VM and run the following commands. Keep the generated owner-readable configuration private. The project has a separate name and volumes.
-
-```sh
-git clone https://github.com/Harshith1104/SentraOps.git
-cd SentraOps
-git switch --detach VERIFIED_COMMIT
-bash scripts/free-demo.sh init YOUR_HOSTNAME
-bash scripts/free-demo.sh compose config --quiet
-bash scripts/free-demo.sh compose up -d --build --wait --wait-timeout 150
-```
-
-Set the same hostname in `/etc/caddy/Caddyfile` and reload Caddy.
-
-```caddyfile
-YOUR_HOSTNAME {
-  reverse_proxy 127.0.0.1:15173
+$ociBin = Join-Path $env:LOCALAPPDATA 'SentraOps\oci-cli\Scripts'
+$oci = Join-Path $ociBin 'oci.exe'
+$ociPython = Join-Path $ociBin 'python.exe'
+$auth = @('--region', 'ap-hyderabad-1', '--auth', 'security_token', '--profile', 'SENTRAOPS')
+& $oci session validate @auth
+if ($LASTEXITCODE -ne 0) {
+    & $oci session authenticate --region ap-hyderabad-1 --tenancy-name harshith1104 --profile-name SENTRAOPS
+    if ($LASTEXITCODE -ne 0) { throw 'Oracle sign-in did not complete.' }
+    & $oci session validate @auth
+    if ($LASTEXITCODE -ne 0) { throw 'Oracle session is invalid.' }
 }
+& $ociPython scripts/oci-free-demo.py --profile SENTRAOPS
+if ($LASTEXITCODE -ne 0) { throw 'OCI inventory failed.' }
 ```
 
-```sh
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-curl -I http://YOUR_HOSTNAME/
-curl -fsS https://YOUR_HOSTNAME/api/v1/demo/availability
+**2. Confirm Always Free and authorize one attempt.** In OCI Console, verify the Free Tier account, the dedicated `sentraops-vcn` and public subnet, and the existing TCP 22 source in the subnet security list. Use that existing public IPv4 CIDR and confirm it matches your current SSH egress. Keep HTTP and HTTPS open and SSH scoped to that /32. Check that the inventory lists `[2,12]` under `eligibleSizes`. The requested Ubuntu 24.04 ARM64 instance uses 2 OCPUs, 12 GB RAM and a 64 GB Balanced boot volume. OCI includes 1,500 OCPU-hours, 9,000 GB-hours of memory, 200 GB of combined boot/block storage and 10 TB of outbound transfer per month under its published allowances. [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+
+If `sentraops-server` already exists, find its IPv4 address in OCI Console and resume at step 3. Otherwise, use the following block once. On a capacity error, stop. After an ambiguous failure, reconcile the instance and boot-volume inventory before authorizing any later attempt.
+
+```powershell
+$sshKey = Join-Path $env:USERPROFILE '.ssh\sentraops_oci'
+if (!(Test-Path -LiteralPath "$sshKey.pub")) { throw 'Existing SSH public key is missing.' }
+$sshCidr = (Read-Host 'Enter the existing TCP 22 source CIDR from the OCI subnet security list').Trim()
+if ($sshCidr -notmatch '^(\d{1,3}\.){3}\d{1,3}/32$') { throw 'Use the existing IPv4 /32.' }
+$confirm = Read-Host 'Type CREATE ALWAYS FREE to confirm Free Tier eligibility and authorize one VM launch'
+if ($confirm -cne 'CREATE ALWAYS FREE') { throw 'Creation cancelled.' }
+& $ociPython scripts/oci-free-demo.py --profile SENTRAOPS --apply --free-tier-confirmed --ssh-cidr $sshCidr --public-key "$sshKey.pub" --capacity-attempts 1
+if ($LASTEXITCODE -ne 0) { throw 'OCI activation stopped. Review the script output.' }
 ```
 
-4. Open the HTTPS hostname independently and complete the [demo workflow](DEMO_GUIDE.md). Check that the browser sees secure cookies, live Socket.IO updates, valid TLS and persisted results after restart.
-5. Run `bash scripts/free-demo.sh backup` from the project root as a scheduled operator task. It pauses writes, creates a private verified gzip archive, resumes services and keeps up to seven daily copies under the operator's state directory. Copy encrypted archives to storage you already control to survive loss of the VM. Use the isolated restore procedure below. To roll back, check out the last verified compatible commit and repeat the Compose build and readiness checks with the same project, configuration and volumes.
+**3. Pin the SSH host identity.** Read the VM's Ed25519 **host** fingerprint from its cloud-init output in OCI instance console history. If the boot output omits it, use the OCI serial recovery procedure to read the fingerprint of `/etc/ssh/ssh_host_ed25519_key.pub` on the guest. Compare it to the first SSH prompt, then accept only a match. If the IP was reused and a known host key differs, verify the replacement through OCI before updating the local entry. [OCI instance console and history](https://docs.oracle.com/en-us/iaas/Content/Compute/References/serialconsole.htm)
 
-The public demo uses credential-free deterministic investigations. Atlas Free offers shared Vector Search and 0.5 GB of database storage, with throughput and inactivity limits. The single VM keeps telemetry private and avoids those limits. The app retains its optional Atlas support. Paid or time-limited compute credits from student offers, Render's sleeping free web service, and short-lived Atlas ephemeral clusters do not satisfy this deployment's operating requirements. [Atlas limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) · [Render free plans](https://render.com/docs/free) · [GitHub Student Pack](https://education.github.com/pack)
+```powershell
+$vmIp = (Read-Host 'Enter the public IPv4 from the provisioning output or OCI Console').Trim()
+$sshKey = Join-Path $env:USERPROFILE '.ssh\sentraops_oci'
+$sshOptions = @('-i', $sshKey, '-o', 'IdentitiesOnly=yes', '-o', 'HostKeyAlgorithms=ssh-ed25519')
+ssh @sshOptions -o StrictHostKeyChecking=ask "ubuntu@$vmIp"
+# Subsequent connections use the pinned host key.
+ssh @sshOptions -o StrictHostKeyChecking=yes "ubuntu@$vmIp"
+```
 
-Public activation remains pending an authorized VM and DNS hostname. The local compiled demo is available at `http://127.0.0.1:5173`. It supports the same walkthrough for a recorded or screen-shared demonstration.
+**4. Install server dependencies in the Ubuntu SSH session.** On this dedicated demo VM, preserve the OCI image's firewall and add TCP 80/443 to its IPv4 input rules. The existing subnet rule continues to limit SSH to the operator's /32. Install Docker from its Ubuntu APT repository and Caddy from Ubuntu. Reconnect with strict SSH after adding the Ubuntu user to the Docker group, which grants Docker administrator access. [OCI Ubuntu firewall guidance](https://docs.oracle.com/en-us/iaas/Content/Compute/known-issues.htm) · [Docker Engine for Ubuntu](https://docs.docker.com/engine/install/ubuntu/) · [Caddy installation](https://caddyserver.com/docs/install)
 
-The cloud candidate passed both GitHub jobs, including isolated backup restoration, readiness recovery and the production-mode demo safety checks. Public activation requires an authorized Linux host with Docker Compose, DNS for its HTTPS hostname, and operator access to private MongoDB and Redis. Follow the hosted procedure below once those are available. [Cloud candidate CI](https://github.com/Harshith1104/SentraOps/actions/runs/48537884483)
+```bash
+(
+  set -euo pipefail
+  test "$(uname -m)" = aarch64
+  web_rule='-A INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT'
+  sudo grep -q '^-A INPUT ' /etc/iptables/rules.v4
+  if ! sudo grep -Fxq -- "$web_rule" /etc/iptables/rules.v4; then
+    sudo sed -i "0,/^-A INPUT /s//${web_rule}\n&/" /etc/iptables/rules.v4
+  fi
+  if ! sudo iptables -C INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT; then
+    sudo iptables -I INPUT -p tcp -m multiport --dports 80,443 -j ACCEPT
+  fi
+  sudo apt-get update
+  sudo apt-get install -y ca-certificates curl git caddy
+  sudo install -m 0755 -d /etc/apt/keyrings
+  sudo curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc
+  sudo chmod a+r /etc/apt/keyrings/docker.asc
+  printf '%s\n' 'deb [arch=arm64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable' |
+    sudo tee /etc/apt/sources.list.d/docker.list >/dev/null
+  sudo apt-get update
+  sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+  sudo systemctl enable --now docker caddy
+  sudo usermod -aG docker "$USER"
+)
+```
+
+**5. Set DNS and deploy the verified commit.** In the Duck DNS dashboard, register an authorized free subdomain and set its IPv4 to the VM address. An authorized existing DNS name also works with an A record to that address. Confirm public DNS from Windows before enabling TLS. Keep the provider token in the provider's session. [Duck DNS](https://www.duckdns.org/)
+
+```powershell
+$demoHost = (Read-Host 'Enter the authorized hostname, including .duckdns.org if applicable').Trim().ToLowerInvariant()
+$dnsAddresses = @((Resolve-DnsName $demoHost -Type A -Server 1.1.1.1 -ErrorAction Stop).IPAddress |
+    Where-Object { $_ } | Select-Object -Unique)
+if ($dnsAddresses.Count -ne 1 -or $dnsAddresses[0] -ne $vmIp) { throw 'Public DNS must point only to the demo VM.' }
+```
+
+Run in the reconnected SSH session. Existing deployment credentials are reused only if the configured origin matches. Keep the generated `.env.free-demo` private and retain it for restart and rollback.
+
+```bash
+read -r -p 'Enter the same authorized public hostname: ' demo_host
+(
+  set -euo pipefail
+  docker compose version
+  cd "$HOME"
+  if [ ! -d SentraOps/.git ]; then
+    git clone https://github.com/Harshith1104/SentraOps.git
+  fi
+  cd SentraOps
+  git switch --detach 882a48413fcb4fe1b41a3471487f19a126b0a31a
+  if [ ! -e .env.free-demo ]; then
+    bash scripts/free-demo.sh init "$demo_host"
+  else
+    grep -Fxq "COMPOSE_WEB_ORIGINS=https://$demo_host" .env.free-demo || {
+      echo 'Existing configuration uses a different origin. Reconcile it before continuing.' >&2
+      exit 1
+    }
+  fi
+  bash scripts/free-demo.sh compose config --quiet
+  bash scripts/free-demo.sh compose up -d --build --wait --wait-timeout 150
+  bash scripts/free-demo.sh compose ps
+  curl -fsS http://127.0.0.1:15173/api/v1/demo/availability
+  printf '%s {\n  reverse_proxy 127.0.0.1:15173\n}\n' "$demo_host" |
+    sudo tee /etc/caddy/Caddyfile.sentraops >/dev/null
+  sudo caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile.sentraops
+  sudo install -m 0644 /etc/caddy/Caddyfile.sentraops /etc/caddy/Caddyfile
+  sudo systemctl reload caddy
+)
+```
+
+Caddy issues and renews TLS for the public name. The frontend binds to loopback port 15173. MongoDB, Redis, API, workers and AI stay on the Compose network. [Caddy automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+**6. Verify independently before sharing the URL.** From Windows, check the HTTP redirect and HTTPS API without bypassing TLS verification.
+
+```powershell
+$redirect = curl.exe -fsSI "http://$demoHost/"
+if ($LASTEXITCODE -ne 0 -or $redirect -notcontains "Location: https://$demoHost/") {
+    throw 'HTTP did not redirect to the expected HTTPS origin.'
+}
+curl.exe -fsS "https://$demoHost/api/v1/demo/availability"
+if ($LASTEXITCODE -ne 0) { throw 'HTTPS check failed.' }
+```
+
+In a fresh browser session, run the [guided demo](DEMO_GUIDE.md#live-demo) from simulated database timeout through cited investigation and verified recovery. In DevTools, confirm `sentraops_refresh` is Secure and HttpOnly and that Socket.IO upgrades to WebSocket with HTTP 101. Copy the incident URL, create a second guest session in a separate browser profile, and confirm that URL reveals no incident data to the second guest. On the VM, use `bash scripts/free-demo.sh compose ps` to verify that the web port is loopback-only and MongoDB and Redis have no published ports.
+
+**7. Back up, check restart persistence and retain rollback.** On the VM, run the following from `~/SentraOps` during a quiet period. The backup briefly pauses writes and creates a private, gzip-verified MongoDB archive. Keep an encrypted off-host copy of the archive and a separately protected copy of the deployment configuration. Confirm the previously recorded incident in the original browser session after restart and before the guest session expires.
+
+```bash
+cd ~/SentraOps
+git rev-parse HEAD
+bash scripts/free-demo.sh backup
+bash scripts/free-demo.sh compose restart mongo redis
+bash scripts/free-demo.sh compose up -d --no-build --wait --wait-timeout 120
+```
+
+For a restore drill, follow the [ARM64 CI restore steps](../.github/workflows/ci.yml#L209) with a fresh, isolated destination namespace, and compare a known guest's records. To roll back an application update, back up first, then use the last known-good commit and keep the existing project name, secrets and volumes. The command below returns to the verified initial release. Confirm data compatibility before switching revisions.
+
+```bash
+cd ~/SentraOps
+git switch --detach 882a48413fcb4fe1b41a3471487f19a126b0a31a &&
+  bash scripts/free-demo.sh compose config --quiet &&
+  bash scripts/free-demo.sh compose up -d --build --wait --wait-timeout 150
+```
+
+Repeat the HTTPS and WebSocket checks after rollback. Record the actual public HTTPS URL and verified hosted results in [Implementation status](IMPLEMENTATION_STATUS.md).
 
 ## Local Compose
 
