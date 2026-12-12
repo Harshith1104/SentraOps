@@ -109,7 +109,11 @@ test("accepts a job during a failed publication and dispatches it after Redis re
   try {
     paused = true;
     for (const socket of sockets) socket.destroy();
-    await jobs.enqueueWork("telemetry", { orgId, payload: "simulated" }, { jobId: "receipt" });
+    await jobs.enqueueWork(
+      "telemetry",
+      { orgId, payload: "simulated", optional: undefined },
+      { jobId: "receipt" },
+    );
     expect((await jobs.durableReceipt(orgId, "receipt"))?.state).toBe("queued");
   } finally {
     paused = false;
@@ -121,7 +125,7 @@ test("accepts a job during a failed publication and dispatches it after Redis re
   expect(await runtime.queue.getJob(row._id + "-0")).toBeDefined();
   const handle = vi.fn(async () => {});
   await jobs.runDurableJob(orgId, row._id, 0, "operations", handle, never);
-  expect(handle).toHaveBeenCalledOnce();
+  expect(handle).toHaveBeenCalledExactlyOnceWith("telemetry", { orgId, payload: "simulated" }, 1);
   expect((await record(orgId)).state).toBe("stored");
 });
 

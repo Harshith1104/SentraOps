@@ -103,7 +103,8 @@ export async function enqueueWork(
           ...ref,
           namespace,
           kind,
-          payload,
+          // Keep the payload's JSON wire shape when MongoDB stores optional fields.
+          payload: JSON.parse(JSON.stringify(payload)),
           state: "queued",
           maxAttempts: options.attempts ?? 4,
           retryMs: options.retryMs ?? 1000,
@@ -201,7 +202,12 @@ export async function runDurableJob(
       await handle(work.kind, data, work.attempts);
     } catch (error) {
       logger.warn(
-        { workId: _id, kind: work.kind, attempt: work.attempts },
+        {
+          workId: _id,
+          kind: work.kind,
+          attempt: work.attempts,
+          errorType: error instanceof Error ? error.name : "UnknownError",
+        },
         "Durable job attempt failed",
       );
       if (work.attempts >= work.maxAttempts) {
