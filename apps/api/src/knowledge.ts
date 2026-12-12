@@ -201,12 +201,13 @@ export async function retrieve(
   limit = 8,
   tag?: string,
   scope?: RetrievalScope,
-  strategy: "lexical" | "semantic" | "hybrid" = "hybrid",
+  strategy?: "lexical" | "semantic" | "hybrid",
 ) {
   const terms = retrievalTerms(query);
   const filter = { orgId, ...(tag ? { tags: tag } : {}) };
   const index = process.env.ATLAS_VECTOR_INDEX;
-  const preferSemantic = strategy === "hybrid" && !index && env.LOCAL_RETRIEVAL_MODE === "semantic";
+  const preferSemantic =
+    strategy === undefined && !index && env.LOCAL_RETRIEVAL_MODE === "semantic";
   const lexical =
     terms && strategy !== "semantic"
       ? Chunks.find(

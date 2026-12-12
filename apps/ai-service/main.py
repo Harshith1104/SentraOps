@@ -118,29 +118,60 @@ async def select_hybrid(mode: str, request: Investigation):
     for item in request.evidence:
         if item.service and item.type in ("log", "trace"):
             groups.setdefault(item.service, []).append(item)
-    if len(groups) < 2:
-        return await provider_request(mode, MechanismSelection, request.model_dump(), hybrid_instructions)
-
-    names = sorted(groups, key=lambda name: name != request.service)[:2]
     context = [item for item in request.evidence if item.type in ("incident", "runbook")][:6]
     selections = []
     usages = []
     supplied = set()
-    for name in names:
-        scope = request.model_copy(update={
-            "title": ("Recorded operational changes in " + name)[:200],
-            "service": name[:100],
-            "evidence": [*groups[name][:12], *context],
-        })
+
+    async def select(scope: Investigation, instructions: str):
         selection, usage, scope_ids = await provider_request(
-            mode, MechanismSelection, scope.model_dump(), hybrid_instructions +
-            " Review this service's recorded behavior independently. Select a direct observation of its local "
-            "failure mechanism even when its relationship to failures in other services is unknown. "
-            "An error count or a slow or failed request without a local mechanism is insufficient.",
+            mode, MechanismSelection, scope.model_dump(), hybrid_instructions + instructions,
         )
         selections.append(selection)
         usages.append(usage)
         supplied.update(scope_ids)
+        return selection
+
+    if len(groups) < 2:
+        first = await select(request, "")
+        by_id = {item.id: item for item in request.evidence}
+        primary = by_id.get(first.source)
+        if not primary or first.additional or primary.id in first.contradictory:
+            return first, usages[0], supplied
+        primary_terms = set(re.findall(r"[a-z]{3,}", primary.content.lower()))
+        remaining = []
+        for item in request.evidence:
+            if item.type != "log" or item.id == primary.id or item.id in first.contradictory:
+                continue
+            if instruction_text.search(item.content) or status_only.fullmatch(item.content.strip()):
+                continue
+            terms = set(re.findall(r"[a-z]{3,}", item.content.lower()))
+            if terms and len(terms & primary_terms) / len(terms | primary_terms) < 0.7:
+                remaining.append(item)
+        if not remaining:
+            return first, usages[0], supplied
+        prior = primary.model_copy(update={"type": "incident", "title": "Prior observation for comparison"})
+        scope = request.model_copy(update={"evidence": [*remaining[:8], prior, *context]})
+        await select(scope,
+                     " Seek a second, independently observed failure mechanism. Compare the operational "
+                     "records with the prior observation. Abstain if the new records describe the same "
+                     "mechanism, consequences of that mechanism, or generic symptoms.")
+    else:
+        names = sorted(groups, key=lambda name: (
+            name != request.service,
+            not any(item.type == "log" and not instruction_text.search(item.content)
+                    and not status_only.fullmatch(item.content.strip()) for item in groups[name]),
+        ))[:3]
+        for name in names:
+            scope = request.model_copy(update={
+                "title": ("Recorded operational changes in " + name)[:200],
+                "service": name[:100],
+                "evidence": [*groups[name][:12], *context],
+            })
+            await select(scope,
+                         " Review this service's recorded behavior independently. Select a direct observation "
+                         "of its local failure mechanism even when its relationship to failures in other services "
+                         "is unknown. An error count or a slow or failed request without a local mechanism is insufficient.")
 
     candidates = [
         [source for source in [selection.source, *selection.additional]
@@ -440,6 +471,10 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
         item.service for item in evidence
         if item.service and item.type in ("log", "trace") and item.service not in observed_services
     ))
+    outside_scope = list(dict.fromkeys(
+        item.service for item in request.evidence
+        if item.service and item.type in ("log", "trace") and item.service not in attributed_services
+    ))
     return Report(
         summary="The live model selected direct operational observations for review." if hypotheses
         else "The available evidence did not establish an observable failure mechanism.",
@@ -448,6 +483,9 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
         missingInformation=["Independent confirmation of the initiating cause."] + (
             ["No supported mechanism was selected for " + ", ".join(open_services[:3]) + "."]
             if hypotheses and open_services else []
+        ) + (
+            ["Service evidence outside the bounded investigation: " + ", ".join(outside_scope[:3]) + "."]
+            if outside_scope else []
         ),
         recommendedActions=["Compare the cited observation with affected dependency telemetry before choosing a remediation."],
         limitations=[

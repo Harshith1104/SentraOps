@@ -366,6 +366,42 @@ def test_hybrid_isolates_service_sources_and_can_keep_a_partial_diagnosis(monkey
         assert "No supported mechanism was selected for checkout." in output["report"]["missingInformation"]
 
 
+@pytest.mark.parametrize("services", [["worker", "worker"], ["edge", "queue", "database", "unexamined"]])
+def test_hybrid_preserves_distinct_mechanisms_and_bounds_service_scope(monkeypatch, services):
+    import asyncio
+    from main import MechanismSelection, observed_report, select_hybrid
+
+    descriptions = [
+        "Worker stopped processing because the lease expired.",
+        "Certificate validation rejected an unknown issuer.",
+        "Writing temporary objects failed after inode exhaustion.",
+        "Queries could not acquire a database connection.",
+    ]
+    records = [
+        reference(f"log:{index}", "log", descriptions[index]).model_copy(update={"service": name})
+        for index, name in enumerate(services)
+    ]
+    calls = []
+
+    async def select(_mode, _schema, payload, _instructions):
+        calls.append(payload["evidence"])
+        source = next(item["id"] for item in payload["evidence"] if item["type"] == "log")
+        return MechanismSelection(source=source, contradictory=[], runbooks=[]), {}, {
+            item["id"] for item in payload["evidence"]
+        }
+
+    monkeypatch.setattr("main.provider_request", select)
+    request = Investigation(service=services[0], title="Operational faults", kind="exceptions", evidence=records)
+    selection, _, supplied = asyncio.run(select_hybrid("ollama", request))
+    report = observed_report(request, selection, [item for item in records if item.id in supplied])
+    assert [item.supporting for item in report.hypotheses] == [[item.id] for item in records[:3]]
+    assert len(calls) == min(3, len(services))
+    if len(set(services)) > 3:
+        assert "Service evidence outside the bounded investigation: unexamined." in report.missingInformation
+    else:
+        assert all(item["id"] != records[0].id or item["type"] == "incident" for item in calls[-1])
+
+
 def test_hybrid_deadline_includes_the_followup_call(monkeypatch):
     import asyncio
     from main import MechanismSelection

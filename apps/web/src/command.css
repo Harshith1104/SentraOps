@@ -341,13 +341,47 @@ time,
   font-size: 0.68rem;
 }
 .hero-copy h1 {
-  font-size: clamp(3.4rem, 6.45vw, 6.4rem);
+  font-size: clamp(3.4rem, 5.9vw, 5.75rem);
   font-weight: 650;
   letter-spacing: -0.085em;
   line-height: 0.91;
 }
 .hero-copy h1 > * {
   display: block;
+}
+.investigation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 16px 0 0;
+  border: 1px solid var(--soft-border);
+  border-radius: var(--radius-control);
+  background: var(--soft-border);
+  overflow: hidden;
+}
+.investigation-summary div {
+  background: var(--input);
+  padding: 9px clamp(6px, 1vw, 14px);
+}
+.investigation-summary dt,
+.source-filter {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+.investigation-summary dd {
+  margin: 2px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.source-filter {
+  display: grid;
+  gap: 6px;
+  padding: 10px 14px;
+}
+.evidence-highlight {
+  color: var(--text);
+  background: var(--warning-wash);
+  outline: 1px solid var(--warning);
 }
 .hero-copy p {
   margin-top: 21px;

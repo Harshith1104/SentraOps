@@ -2,7 +2,7 @@ import { randomUUID, createHash } from "node:crypto";
 import { mkdir, readFile, writeFile, rename } from "node:fs/promises";
 import { dirname } from "node:path";
 
-const cases = [
+const developmentCases = [
   {
     name: "single expired credential",
     service: [["issuer", "Certificate authentication rejected the expired signing credential."]],
@@ -61,6 +61,9 @@ const cases = [
     expected: [],
   },
 ];
+const cases = process.env.PERSISTED_AI_FIXTURE
+  ? JSON.parse(await readFile(process.env.PERSISTED_AI_FIXTURE, "utf8"))
+  : developmentCases;
 const identity = createHash("sha256").update(JSON.stringify(cases)).digest("hex");
 const sources = await Promise.all(
   [
@@ -141,6 +144,7 @@ async function evaluate(fixture) {
     tags: ["simulated"],
   });
   const timestamp = new Date().toISOString();
+  const submitted = performance.now();
   const events = nodes.flatMap(({ service, messages }) =>
     [
       ...Array.from({ length: 16 }, () => ({ kind: "request", statusCode: 503, durationMs: 140 })),
@@ -170,6 +174,19 @@ async function evaluate(fixture) {
       failure: record?.failure ?? record?.state ?? "evaluation_timeout",
       expected: fixture.expected.length,
     };
+  let foreignDenied;
+  if (fixture.checkForeign) {
+    const outsider = await call("/auth/register", null, "POST", {
+      name: "Simulated unrelated operator",
+      email: randomUUID() + "@example.test",
+      password: "Pipeline fixture passphrase 847!",
+    });
+    const attempt = await fetch(base + root + "/investigations?record=" + job._id, {
+      headers: { authorization: "Bearer " + outsider.accessToken },
+      signal: AbortSignal.timeout(15000),
+    });
+    foreignDenied = [403, 404].includes(attempt.status);
+  }
   const evidence = new Map(record.evidence.map((item) => [item.id, item]));
   const hypotheses = record.report.hypotheses;
   const sourced = hypotheses.map((item) =>
@@ -203,10 +220,15 @@ async function evaluate(fixture) {
     matched,
     unsupported,
     citationsValid,
+    foreignDenied,
+    structured:
+      Array.isArray(record.report.hypotheses) && Array.isArray(record.report.missingInformation),
     abstained: record.report.status === "insufficient_evidence",
     elapsedMs: record.elapsedMs,
+    wallMs: Math.round(performance.now() - submitted),
     pass:
       record.mode === "ollama" &&
+      foreignDenied !== false &&
       citationsValid &&
       unsupported === 0 &&
       matched === fixture.expected.length &&

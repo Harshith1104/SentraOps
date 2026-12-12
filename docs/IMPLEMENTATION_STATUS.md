@@ -1,5 +1,14 @@
 # Implementation status
 
+## Hyderabad rollout · 12 December 2026
+
+- Installed Oracle OCI CLI 3.98.0 in an isolated user environment, launched the official browser flow, and created a dedicated local SSH key. Tenancy inventory and provisioning require the Oracle callback to complete. Use the CLI command and then the read-only inventory in the deployment guide. [Deployment](DEPLOYMENT.md#hyderabad-cli-provisioning)
+- Prepared bounded Hyderabad A1 provisioning with resource and ingress checks, one ephemeral IPv4 address, and a capacity-specific retry. The SDK imports, CLI help and quota boundary checks passed locally.
+- Added a three-service investigation bound and one same-service follow-up for distinct logs. Adaptive confirmation was evaluated against separate development and frozen workloads. The production detector retains the previous policy because confirmation missed a fault and did not reduce false alerts in the frozen workload.
+- The compiled persisted evaluation passed 9/12, found 14/16 labelled mechanisms and cited valid sources in all 12 cases. The frozen fixture passed 19/20, and its one provider failure passed a separate retry. [AI evidence](AI_EVALUATION_RESULTS.md)
+- The compiled local release gate passed 96 tests. Firefox and WebKit also passed the flagship workflow. Axe reported zero violations across 14 views including the investigation and evidence inspector. [Release results](FINAL_DELIVERY_REPORT.md)
+- Next hosted verification starts with the official Oracle sign-in callback, then read-only tenancy inventory, bounded A1 provisioning, SSH and HTTPS acceptance. [Exact commands](DEPLOYMENT.md#hyderabad-cli-provisioning)
+
 ## Zero-cost rollout · 10 December 2026
 
 - Recovered the clean `7443a22` release and its 90-test baseline. The current Oracle Always Free A1 allowance supports a single 2-OCPU, 12-GB ARM64 demo VM. No authorized OCI account or VM was available. [Deployment and signup](DEPLOYMENT.md)

@@ -1,5 +1,7 @@
 # Security model
 
+The December 12 persisted evaluation rejected a foreign-workspace request for an investigation record and abstained on an instruction-bearing log. A conflicting observation still produced an extra hypothesis in one case, so engineers review diagnostic support before acting. [Evaluation](AI_EVALUATION_RESULTS.md)
+
 Dedicated guest sessions and workspace records share an explicit expiry. The worker drains expired demo records in bounded batches scoped by workspace and record ID. Regular workspaces and legacy unmarked demos stay outside the selection. The zero-cost profile uses a database-scoped MongoDB application user and authenticated Redis on the private Compose network. [Deployment](DEPLOYMENT.md)
 
 Hosted sessions use Secure, HttpOnly, SameSite cookies. Compiled HTTP loopback sessions keep HttpOnly and SameSite and can refresh in WebKit. That exception requires a loopback bind, proxy trust disabled and exact HTTP loopback origins. [Production configuration tests](../tests/unit/production-config.test.ts)

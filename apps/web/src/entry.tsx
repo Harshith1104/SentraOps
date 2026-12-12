@@ -91,8 +91,8 @@ export function Landing({ ready }: { ready: boolean }) {
               <em>Resolve.</em>
             </h1>
             <p>
-              Follow a failing request from telemetry and dependency impact to a cited
-              investigation, an approved recovery, and a replayable incident record.
+              Trace a failing request across services, check each AI finding against its source,
+              then verify and replay a human-approved recovery.
             </p>
             <div className="actions">
               {signedIn ? (

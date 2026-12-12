@@ -6,6 +6,8 @@ Open the workspace UI and choose **Explore live demo**. Signed-in users can also
 
 Expand **Guided incident walkthrough** in Demo Lab. It reads stored telemetry, trace and incident records, evidence reports, approvals and verified recovery. Reopen the guide after working elsewhere in the workspace to follow the same fault. **Open replay** becomes available after the resolution is recorded.
 
+In the incident's **Investigation** tab, the summary shows hypothesis and source counts. Open **Browse evidence** and filter by record type. Live reports with exact excerpts let you inspect the highlighted passage and open its original record.
+
 For the full handover workflow, create an account, create a workspace, and register a regular application and service first. Connect the optional standalone sample to that service to confirm SDK ingestion. Then open the separate simulated workspace from **Demo Lab** and run the incident workflow below.
 
 1. On **Overview**, confirm that requests appear and live updates are active. In **Applications**, open **Commerce Platform** and check the registered inventory service. In **Reliability**, open **Inventory request availability** to establish the starting budget.

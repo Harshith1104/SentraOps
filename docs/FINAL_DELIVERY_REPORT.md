@@ -1,5 +1,14 @@
 # SentraOps final delivery report
 
+## Hyderabad release · 12 December 2026
+
+- **Cloud.** OCI CLI 3.98.0 is installed and the official browser authentication flow was initiated. SentraOps has a locally managed SSH key and a read-only inventory followed by a guarded Hyderabad A1 apply. Account sign-in is needed to check live capacity and finish deploying. No resources were provisioned in this session. [Deployment](DEPLOYMENT.md#hyderabad-cli-provisioning)
+- **AI.** Bounded independent review supports three attributed services and one same-service follow-up. Reviewed development passed 6/6. The fresh persisted run passed 9/12 with 14/16 labelled mechanisms, all 12 citations valid, three correct abstentions, and one unsupported additional hypothesis. The frozen regression had one provider HTTP error in 20 attempts. The affected case passed a separate retry. [Evaluation](AI_EVALUATION_RESULTS.md)
+- **Adaptive alerts.** A preceding-window confirmation candidate found one fewer fault than the existing detector and made the same number of false alerts on the frozen validation fixture. The existing detector remains the production policy. [Measures](PERFORMANCE_OPTIMIZATION_REPORT.md)
+- **Workspace.** The investigation summary separates hypotheses, collected sources and verification. Evidence filtering and highlighted excerpts link back to stored records. The landing page still uses an actual workspace capture. [Demo guide](DEMO_GUIDE.md)
+- **Performance.** Compiled Windows dashboard p95 ranged from 49.82–55.74 ms at 800 observations and 68.77–77.89 ms at 10,000 with inference idle. All observations persisted, with zero HTTP errors. Cold landing JavaScript transferred 122,252 bytes. [Measurements](PERFORMANCE_OPTIMIZATION_REPORT.md)
+- **Release gate.** 96 automated tests passed across 38 unit, 15 integration, eight Chromium and 35 Python checks on Python 3.10.11. The flagship workflow also passed in Firefox and WebKit. Axe found zero violations across 14 views, including the investigation report and evidence dialog. The browser reported zero uncaught page errors. Lint, formatting, type checking, builds, Compose validation and deterministic evaluation passed. npm and Python dependency audits found zero known vulnerabilities. [Test commands](TESTING.md)
+
 ## Zero-cost release · 10 December 2026
 
 - **Cloud.** Verified the single-host ARM64 Compose profile in GitHub Actions, including authenticated services, two concurrent isolated guests, restart and isolated backup restoration. There was no infrastructure or external inference spend. Public HTTPS verification awaits an eligible OCI Free Tier VM, a public hostname and operator-authorized SSH access. [Deployment](DEPLOYMENT.md) · [ARM verification](https://github.com/Harshith1104/SentraOps/actions/runs/48598443055)

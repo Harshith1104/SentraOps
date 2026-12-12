@@ -158,13 +158,13 @@ For evaluation on PowerShell:
 .venv/Scripts/python.exe tests/ai-evaluation/evaluate.py --mode deterministic
 ```
 
-Use `.venv/bin/python` on macOS or Linux. The compiled loopback runs measured dashboard p95 at 29.68 ms for 800 observations, 64.25 ms for 10,000, and 59.71 ms for 10,000 during local inference. Each run stored all observations with zero HTTP errors. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
+Use `.venv/bin/python` on macOS or Linux. Two compiled loopback passes measured dashboard p95 at 49.82–55.74 ms for 800 observations and 68.77–77.89 ms for 10,000, with all observations stored and zero HTTP errors. The final landing transferred 122,252 encoded JavaScript bytes. [Verification details](docs/TESTING.md) · [Measured performance](docs/PERFORMANCE_OPTIMIZATION_REPORT.md) · [AI configuration and evaluation](docs/AI_ENGINEERING.md)
 
-The release gate passed 94 automated tests and a separate 5/5 deterministic evaluation. The service-scoped Ollama hybrid retained 20/20 on the frozen supplied-evidence fixture. A harder persisted-pipeline replay passed 4/6 and identified 7/9 labelled mechanisms from actual stored telemetry. Local MiniLM scored 0.96 Recall@4 over 25 labelled queries. [Evaluation and commands](docs/AI_EVALUATION_RESULTS.md) · [Evaluation dashboard](docs/screenshots/expansion/ai-service-benchmarks-1440.png) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
+The release gate passed 96 automated tests and a separate 5/5 deterministic evaluation. The Ollama hybrid passed 19/20 on the frozen supplied-evidence fixture. The case affected by an HTTP provider failure passed a separate retry. The fresh persisted evaluation passed 9/12 and identified 14/16 labelled mechanisms from stored telemetry. Local MiniLM scored 0.96 Recall@4 over 25 labelled queries. [Evaluation and commands](docs/AI_EVALUATION_RESULTS.md) · [Evaluation dashboard](docs/screenshots/expansion/ai-service-benchmarks-1440.png) · [Release verification](docs/FINAL_DELIVERY_REPORT.md)
 
 The zero-cost demo profile runs on one OCI Always Free ARM64 VM with private MongoDB and Redis, deterministic analysis and Caddy HTTPS. CI has verified the ARM64 build, isolated guest sessions and backup restoration. Public activation awaits an authorized VM and hostname. [Zero-cost deployment](docs/DEPLOYMENT.md#zero-cost-public-demo)
 
-[Landing page](docs/screenshots/landing-1440.png) · [Guided walkthrough](docs/screenshots/expansion/guided-demo-1440.png) · [Light mobile replay](docs/screenshots/expansion/replay-light-390.png) · [Portfolio and interview scripts](docs/INTERVIEW_PREPARATION.md#portfolio-description)
+[Landing page](docs/screenshots/landing-1440.png) · [Incident investigation](docs/screenshots/investigation-1440.png) · [Guided walkthrough](docs/screenshots/expansion/guided-demo-1440.png) · [Light mobile replay](docs/screenshots/expansion/replay-light-390.png) · [Portfolio and interview scripts](docs/INTERVIEW_PREPARATION.md#portfolio-description)
 
 ## Engineering notes
 

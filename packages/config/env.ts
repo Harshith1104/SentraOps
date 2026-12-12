@@ -28,7 +28,7 @@ const schema = z.object({
     .regex(/^[\w./:-]{1,100}$/)
     .optional()
     .or(z.literal("")),
-  LOCAL_RETRIEVAL_MODE: z.enum(["hybrid", "semantic"]).default("hybrid"),
+  LOCAL_RETRIEVAL_MODE: z.enum(["hybrid", "semantic"]).default("semantic"),
   DEMO_ENABLED: z.enum(["true", "false"]).default(stage === "production" ? "false" : "true"),
   PUBLIC_DEMO_ONLY: z.enum(["true", "false"]).default("false"),
   WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(20).default(4),

@@ -4,6 +4,8 @@
 
 SentraOps is a multi-tenant MERN observability and incident-response workspace with a Python analysis service. It turns incoming telemetry into incidents, connects failure evidence across traces and dependency graphs, and records human-approved demo recovery and replay.
 
+In a five-minute technical walkthrough, open the evidence type filter next to the investigation, then show the difference between the reviewed **6/6** development replay and the fresh **9/12** persisted run. Explain the three-service limit and why exact citations still leave diagnostic judgment to the engineer.
+
 **SDE résumé bullets**
 
 - Built an asynchronous telemetry and incident pipeline with MongoDB, Redis and BullMQ. Implemented tenant-scoped persistence, dependency impact traversal, SLOs and restart recovery.

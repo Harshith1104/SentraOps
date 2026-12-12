@@ -190,6 +190,7 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [comment, setComment] = useState("");
+  const [selectedEvidence, setSelectedEvidence] = useState<EvidenceSelection>();
   const [section, setSection] = useSearchParams();
   const requestedTab = section.get("tab");
   const tab =
@@ -507,7 +508,11 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
               )}
             </Panel>
           ) : investigation ? (
-            <InvestigationView record={investigation} incident={incident} />
+            <InvestigationView
+              record={investigation}
+              incident={incident}
+              inspectEvidence={setSelectedEvidence}
+            />
           ) : (
             <Panel>
               <Empty
@@ -519,7 +524,13 @@ function IncidentDetailView({ incidentId }: { incidentId: string }) {
         </div>
         <aside className="stack investigation-sidebar" aria-label="Incident resources">
           {investigation?.evidence?.length ? (
-            <EvidenceInspector sources={investigation.evidence} />
+            <EvidenceInspector
+              key={investigation._id}
+              sources={investigation.evidence}
+              report={investigation.report}
+              selected={selectedEvidence}
+              select={setSelectedEvidence}
+            />
           ) : null}
           {org.demo && tab === "investigation" && (
             <Suspense fallback={<Skeleton lines={2} />}>
@@ -572,28 +583,74 @@ function incidentDuration(incident: Incident) {
   return Math.floor(minutes / 60) + " h " + (minutes % 60) + " min";
 }
 
-function EvidenceInspector({ sources }: { sources: Evidence[] }) {
-  const [id, setId] = useState<string>();
-  const entry = sources.find((item) => item.id === id);
+type EvidenceSelection = { id: string; quote?: string };
+
+function EvidenceInspector({
+  sources,
+  report,
+  selected,
+  select,
+}: {
+  sources: Evidence[];
+  report: Investigation["report"];
+  selected?: EvidenceSelection;
+  select: (source?: EvidenceSelection) => void;
+}) {
+  const [type, setType] = useState("");
+  const shown = type ? sources.filter((item) => item.type === type) : sources;
+  const entry = sources.find((item) => item.id === selected?.id);
+  const quote =
+    selected?.quote ??
+    (entry &&
+      report?.hypotheses.find((item) => item.supportQuotes?.[entry.id])?.supportQuotes?.[entry.id]);
+  const excerptStart = entry && quote ? entry.content.indexOf(quote) : -1;
   return (
     <Panel title="Evidence inspector" subtitle={sources.length + " sources collected"}>
       <details className="evidence-index">
         <summary>Browse evidence</summary>
-        {sources.map((item) => (
-          <button key={item.id} onClick={() => setId(item.id)} aria-haspopup="dialog">
+        <label className="source-filter">
+          Evidence type
+          <select value={type} onChange={(event) => setType(event.currentTarget.value)}>
+            <option value="">All records</option>
+            {[...new Set(sources.map((item) => item.type))].map((kind) => (
+              <option key={kind} value={kind}>
+                {titleCase(kind)}
+              </option>
+            ))}
+          </select>
+        </label>
+        {shown.map((item) => (
+          <button
+            key={item.id}
+            onClick={(event) => {
+              event.currentTarget.focus({ preventScroll: true });
+              select({ id: item.id });
+            }}
+            aria-haspopup="dialog"
+          >
             <span>{item.title}</span>
             <small>{[titleCase(item.type), item.service].filter(Boolean).join(" · ")}</small>
           </button>
         ))}
       </details>
       {entry && (
-        <Inspector title={entry.title} close={() => setId(undefined)}>
+        <Inspector title={entry.title} close={() => select(undefined)}>
           <div className="form">
             <span className="mono muted">
               {[titleCase(entry.type), entry.service].filter(Boolean).join(" · ")}
             </span>
-            <p className="inspector-data">{entry.content}</p>
-            <Link className="button secondary" to={entry.href} onClick={() => setId(undefined)}>
+            <p className="inspector-data">
+              {excerptStart >= 0 && quote ? (
+                <>
+                  {entry.content.slice(0, excerptStart)}
+                  <mark className="evidence-highlight">{quote}</mark>
+                  {entry.content.slice(excerptStart + quote.length)}
+                </>
+              ) : (
+                entry.content
+              )}
+            </p>
+            <Link className="button secondary" to={entry.href} onClick={() => select(undefined)}>
               Open source record
             </Link>
           </div>
@@ -641,7 +698,15 @@ export function SourceList({
     </div>
   );
 }
-function InvestigationView({ record, incident }: { record: Investigation; incident?: Incident }) {
+function InvestigationView({
+  record,
+  incident,
+  inspectEvidence,
+}: {
+  record: Investigation;
+  incident?: Incident;
+  inspectEvidence?: (source: EvidenceSelection) => void;
+}) {
   const { org, path } = useWorkspace();
   const [write, result] = useWrite();
   const toast = useToast();
@@ -729,6 +794,26 @@ function InvestigationView({ record, incident }: { record: Investigation; incide
                 value={report.status === "insufficient_evidence" ? "high" : "healthy"}
                 text={titleCase(report.status)}
               />
+              <dl className="investigation-summary">
+                <div>
+                  <dt>Hypotheses</dt>
+                  <dd>{report.hypotheses.length}</dd>
+                </div>
+                <div>
+                  <dt>Sources collected</dt>
+                  <dd>{record.evidence?.length ?? 0}</dd>
+                </div>
+                <div>
+                  <dt>Verification</dt>
+                  <dd>
+                    {record.verification?.method === "exact-excerpt"
+                      ? "Exact excerpts"
+                      : record.verification
+                        ? "Source scope"
+                        : "Unavailable"}
+                  </dd>
+                </div>
+              </dl>
             </>
           )}
         </div>
@@ -804,7 +889,19 @@ function InvestigationView({ record, incident }: { record: Investigation; incide
                                 {Object.entries(item.supportQuotes ?? {}).map(([id, quote]) => (
                                   <blockquote key={id}>
                                     <p className="mono">{quote}</p>
-                                    <SourceList compact sources={lookup([id])} />
+                                    {inspectEvidence && sourceMap.has(id) ? (
+                                      <button
+                                        className="button secondary small"
+                                        onClick={(event) => {
+                                          event.currentTarget.focus({ preventScroll: true });
+                                          inspectEvidence({ id, quote });
+                                        }}
+                                      >
+                                        Inspect cited excerpt
+                                      </button>
+                                    ) : (
+                                      <SourceList compact sources={lookup([id])} />
+                                    )}
                                   </blockquote>
                                 ))}
                               </details>
@@ -892,6 +989,7 @@ function ReportList({ title, items }: { title: string; items: string[] }) {
 export function InvestigationsPage() {
   const { path } = useWorkspace();
   const [params, setParams] = useSearchParams();
+  const [selectedEvidence, setSelectedEvidence] = useState<EvidenceSelection>();
   const selected = params.get("record");
   const data = useRead<Investigation[]>(
     path("/investigations") + queryString({ record: selected ?? undefined }),
@@ -935,8 +1033,17 @@ export function InvestigationsPage() {
               key={record._id}
               record={record}
               incident={incident.data?.incident}
+              inspectEvidence={setSelectedEvidence}
             />
-            {record.evidence?.length ? <EvidenceInspector sources={record.evidence} /> : null}
+            {record.evidence?.length ? (
+              <EvidenceInspector
+                key={record._id}
+                sources={record.evidence}
+                report={record.report}
+                selected={selectedEvidence}
+                select={setSelectedEvidence}
+              />
+            ) : null}
           </div>
         </>
       ) : data.data?.length ? (

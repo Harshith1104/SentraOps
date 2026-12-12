@@ -1,5 +1,7 @@
 # Architecture
 
+The live analysis queue applies one deadline across at most three service scopes. A narrow single-service follow-up can look for a distinct mechanism using untouched eligible logs. The resulting report still resolves every citation against persisted, tenant-scoped evidence. [AI engineering](AI_ENGINEERING.md)
+
 The zero-cost demo keeps the service boundaries on one ARM64 VM. Caddy terminates HTTPS, Nginx serves the frontend on loopback, and MongoDB, Redis and Python stay on the Compose network. Independent credentials, a dedicated database and an isolated queue prefix separate the demo from private deployments. [Deployment](DEPLOYMENT.md)
 
 SentraOps follows a modular monolith. Express route modules validate request contracts, enforce policies and call domain operations. Mongoose models own field definitions and indexes. The worker calls the same domain operations through bounded Redis jobs. FastAPI receives a limited evidence package instead of direct database access. The React application talks to Express through a same-origin proxy.

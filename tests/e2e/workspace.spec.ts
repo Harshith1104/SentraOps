@@ -201,6 +201,20 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
     page.getByRole("heading", { name: "Database connection pool timeout", exact: true }),
   ).toBeVisible();
   await expect(page.getByText("Deterministic evidence analysis", { exact: true })).toBeVisible();
+  await expect(page.locator(".investigation-summary")).toContainText("Hypotheses");
+  const evidenceIndex = page.locator(".evidence-index");
+  await evidenceIndex.getByText("Browse evidence", { exact: true }).click();
+  await evidenceIndex.getByRole("combobox", { name: "Evidence type" }).selectOption("log");
+  const firstLog = evidenceIndex.getByRole("button").first();
+  await expect(firstLog).toBeVisible();
+  await firstLog.click();
+  await expect(
+    page.getByRole("dialog").getByRole("link", { name: "Open source record" }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(firstLog).toBeFocused();
+  await evidenceIndex.getByText("Browse evidence", { exact: true }).click();
   await screenshot(page, "investigation-1440");
   await expect(page.getByRole("heading", { name: "Recommended actions" })).toBeVisible();
   const runbook = page.getByRole("link", { name: /Database connection pool exhaustion/ });

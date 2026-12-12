@@ -1,10 +1,10 @@
 # Known issues and release boundaries
 
-## Current release
+## Current release · 12 December 2026
 
-- Hybrid analysis reviews up to two attributed services within one deadline. The persisted pipeline fixture shows reduced coverage when multiple mechanisms compete in one service or across three services. The separate frozen holdout uses supplied evidence. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- Hybrid analysis reviews up to three attributed services within one deadline. Two same-service cases remained partial on the fresh persisted evaluation, and one conflicting record was cited as an extra hypothesis. [AI evaluation](AI_EVALUATION_RESULTS.md)
 - In the expanded synthetic fixture, adaptive detection found all labelled faults and alerted on five normal windows. Production false-alert rates require staging measurements. [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
-- Public HTTPS awaits an authorized OCI VM and a DNS hostname. Local MiniLM retrieval has been measured. Managed Atlas vector execution requires account access. [Deployment](DEPLOYMENT.md)
+- The OCI CLI browser sign-in is pending. Live tenancy inventory, capacity, and HTTPS verification depend on the authenticated session. Local MiniLM retrieval has been measured. Managed Atlas vector execution requires account access. [Deployment](DEPLOYMENT.md)
 
 ## Cloud expansion
 

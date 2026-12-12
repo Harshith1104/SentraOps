@@ -70,6 +70,13 @@ try {
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Run investigation", exact: true }).click();
   await page.getByText("Deterministic evidence analysis", { exact: true }).waitFor();
+  await audit("Light investigation report");
+  const evidence = page.locator(".evidence-index");
+  await evidence.getByText("Browse evidence", { exact: true }).click();
+  await evidence.getByRole("button").first().click();
+  await page.getByRole("dialog").getByRole("link", { name: "Open source record" }).waitFor();
+  await audit("Light investigation evidence inspector");
+  await page.keyboard.press("Escape");
   await nav.getByRole("link", { name: "AI Investigations", exact: true }).click();
   await page.getByRole("region", { name: "Investigation evaluation results" }).waitFor();
   await audit("Light investigation evaluation");

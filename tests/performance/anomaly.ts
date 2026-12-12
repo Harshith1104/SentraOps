@@ -70,7 +70,28 @@ const workloads = [
   },
 ];
 
-function expanded(mode: "fixed" | "adaptive") {
+const freshWorkloads = [
+  {
+    name: "quiet service becomes busier",
+    levels: [105, 122, 151, 178, 180, 179, 188, 185],
+    faults: [],
+  },
+  { name: "periodic batch bursts", levels: [100, 160, 107, 161, 113, 162, 102], faults: [] },
+  { name: "abrupt database contention", levels: [113, 104, 410, 405, 118, 103], faults: [2, 3] },
+  {
+    name: "growing processing latency",
+    levels: [104, 119, 146, 168, 199, 234, 278, 110],
+    faults: [4, 5, 6],
+  },
+  {
+    name: "interrupted telemetry with replayed faults",
+    levels: [99, null, 390, 108, null, 520, 103],
+    faults: [2, 5],
+  },
+  { name: "moderate isolated degradation", levels: [111, 110, 188, 103, 100, 109], faults: [2] },
+];
+
+function expanded(mode: "fixed" | "adaptive" | "confirmed", dataset = workloads) {
   const times: number[] = [];
   let hits = 0;
   let positives = 0;
@@ -79,10 +100,11 @@ function expanded(mode: "fixed" | "adaptive") {
   let missing = 0;
   const delays: number[] = [];
   const missedEpisodes: string[] = [];
-  for (const { name, levels, faults } of workloads) {
+  for (const { name, levels, faults } of dataset) {
     const observed = [...history];
     const breached: boolean[] = [];
     let frozenAt: Date | undefined;
+    let previous: ReturnType<typeof samples> = [];
     for (const [index, duration] of levels.entries()) {
       const start = new Date(anchor.getTime() + (index + 1) * windowMs);
       const window =
@@ -93,13 +115,21 @@ function expanded(mode: "fixed" | "adaptive") {
               durationMs: entry.durationMs + (sample % 13) - 6,
             }));
       const before = performance.now();
+      const cutoff = frozenAt ?? new Date(start.getTime() - windowMs);
       const result =
         mode === "fixed"
           ? evaluateRule(rule, window, null)
-          : adaptiveLatency(window, observed, frozenAt ?? start, windowMs, 8, 3.5);
+          : adaptiveLatency(window, observed, cutoff, windowMs, 8, 3.5);
+      if (mode === "confirmed" && !frozenAt && result.breached && result.value < 5.5) {
+        const earlier = adaptiveLatency(previous, observed, cutoff, windowMs, 8, 3.5);
+        result.breached =
+          earlier.enough && earlier.value >= 1.75 && result.value - earlier.value >= 0.5;
+      }
       times.push(performance.now() - before);
       breached.push(result.breached);
-      if (result.enough) frozenAt = result.breached ? (frozenAt ?? start) : undefined;
+      if (result.enough)
+        frozenAt = result.breached ? (frozenAt ?? new Date(start.getTime() - windowMs)) : undefined;
+      previous = window;
       observed.push(
         ...window.map((sample) => ({ ...sample, at: new Date(start.getTime() + 5000) })),
       );
@@ -144,7 +174,16 @@ try {
         adaptive: verify(
           (window) => adaptiveLatency(window, history, anchor, windowMs, 8, 3.5).breached,
         ),
-        expanded: { fixed: expanded("fixed"), adaptive: expanded("adaptive") },
+        development: {
+          fixed: expanded("fixed"),
+          adaptive: expanded("adaptive"),
+          confirmed: expanded("confirmed"),
+        },
+        heldOut: {
+          fixed: expanded("fixed", freshWorkloads),
+          adaptive: expanded("adaptive", freshWorkloads),
+          confirmed: expanded("confirmed", freshWorkloads),
+        },
       },
       null,
       2,

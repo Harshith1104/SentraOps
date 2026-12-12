@@ -1,5 +1,13 @@
 # Investigation evaluation results
 
+## Bounded three-service review · 12 December 2026
+
+The six reviewed development cases passed **6/6** with **9/9** mechanisms. Both earlier partial cases completed. The separate, frozen 12-case fixture ran through compiled telemetry ingestion, detection, retrieval, graph context, Ollama, and MongoDB persistence. It passed **9/12**, with **16/16** labelled mechanisms retrieved, **14/16** identified, **12/12** valid citation and structure checks, and **3/3** appropriate abstentions. The foreign-workspace evidence request was denied. There were no provider failures, timeouts, or fallbacks.
+
+Both three-service cases passed. Two same-service cases stopped at a partial diagnosis. The contradictory case contained one unsupported additional hypothesis even though its citation was valid. This is the distinction between evidence provenance and diagnostic correctness. End-to-end p50 and p95 were **8.288 s** and **15.595 s**. [Fresh fixture](../tests/ai-evaluation/persisted-fresh-dec12.json) · [Resumable runner](../tests/ai-evaluation/persisted-pipeline.mjs)
+
+The existing 20-case supplied-evidence regression passed **19/20** with one provider HTTP error. The affected case passed in an isolated retry at the same pipeline fingerprint (`9e3659ede79e`). First-pass and retry results are retained separately.
+
 ## Local retrieval and persisted pipeline · 10 December 2026
 
 The real MongoDB retrieval code ran the same 25 labelled paraphrases in rotated strategy order. The fixture included unrelated records, a superseded version and a foreign workspace. Ollama `all-minilm:22m` supplied 384-dimensional embeddings. No strategy returned foreign or superseded hits.

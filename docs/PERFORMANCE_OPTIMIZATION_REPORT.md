@@ -1,5 +1,13 @@
 # Performance optimization report
 
+## Hyderabad release checkpoint · 12 December 2026
+
+The compiled Windows loopback measured **55.74 ms** at 800 observations and **77.89 ms** at 10,000 with inference idle. The matched repeat after restarting the compiled services measured **49.82 ms** and **68.77 ms**. Each workload used 120 dashboard requests, eight readers and four ingest clients. All observations persisted and every run had zero HTTP errors. These samples were slower than the preceding idle checkpoint and all were below 100 ms. The final cold Chromium landing transferred **122,252 encoded JavaScript bytes**, within three bytes of the preceding checkpoint. This release kept the dashboard query and telemetry ingestion paths in place.
+
+## Adaptive confirmation · 12 December 2026
+
+A frozen workload added 8 fault windows, 32 normal windows and 2 missing windows. The existing adaptive policy detected **8/8** faults and all five episodes at onset, with **6/32** false alerts and precision **0.57**. Confirming moderate deviations against the preceding window detected **7/8** faults and four episodes, with the same **6/32** false alerts and precision **0.54**. The fixed threshold found zero faults and issued zero false alerts. Compute p95 in this short fixture was **0.207 ms** for existing adaptive and **0.256 ms** for confirmation. Production retains the existing policy. [Evaluation harness](../tests/performance/anomaly.ts)
+
 ## Zero-cost release checkpoint
 
 The compiled Windows loopback harness used four ingest clients, eight dashboard readers and 120 dashboard requests per workload. At 800 and 10,000 observations, idle dashboard p95 was **23.06 ms** and **66.97 ms**. Both runs stored all observations with zero HTTP errors. The preceding release recorded **29.68 ms** and **64.25 ms** idle, and **59.71 ms** at 10,000 during inference. The comparable idle measurements vary slightly within the local workstation envelope. Cold Chromium landing transferred **122,255 encoded JavaScript bytes** in one request, versus **122,198** in the preceding release.
