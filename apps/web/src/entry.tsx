@@ -86,9 +86,7 @@ export function Landing({ ready }: { ready: boolean }) {
           <div className="hero-copy">
             <div className="hero-label">Observability / Incident response</div>
             <h1>
-              <span>Detect.</span>
-              <span>Diagnose.</span>
-              <em>Resolve.</em>
+              <span>Incident response</span> <em>with evidence.</em>
             </h1>
             <p>
               Trace a failing request across services, check each AI finding against its source,
@@ -135,6 +133,23 @@ export function Landing({ ready }: { ready: boolean }) {
             />
           </figure>
         </section>
+        <ul className="landing-proof" aria-label="Verified engineering work">
+          <li>
+            <a href="https://github.com/Harshith1104/SentraOps/blob/main/docs/AI_EVALUATION_RESULTS.md">
+              <BookOpen size={16} /> MiniLM retrieval benchmark <ArrowUpRight size={13} />
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/Harshith1104/SentraOps/blob/main/docs/DEMO_GUIDE.md">
+              <ScanLine size={16} /> Cited investigation and replay <ArrowUpRight size={13} />
+            </a>
+          </li>
+          <li>
+            <a href="https://github.com/Harshith1104/SentraOps/actions">
+              <ShieldCheck size={16} /> ARM64 deployment checks <ArrowUpRight size={13} />
+            </a>
+          </li>
+        </ul>
         <section className="landing-workflow" id="workflow" aria-label="Platform workflow">
           <div>
             <ScanLine size={20} />
@@ -164,9 +179,12 @@ export function Landing({ ready }: { ready: boolean }) {
       <footer className="marketing-footer">
         <Brand compact />
         <span>SentraOps</span>
-        <a href="/api/docs/" target="_blank" rel="noreferrer">
-          Developer documentation
-        </a>
+        <nav aria-label="Footer">
+          <a href="https://github.com/Harshith1104/SentraOps">GitHub</a>
+          <a href="/api/docs/" target="_blank" rel="noreferrer">
+            API docs
+          </a>
+        </nav>
       </footer>
     </div>
   );

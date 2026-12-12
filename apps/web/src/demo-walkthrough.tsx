@@ -19,7 +19,9 @@ export function DemoWalkthrough(props: WalkthroughContext) {
     <details className="demo-walkthrough" onToggle={(event) => setOpened(event.currentTarget.open)}>
       <summary>
         <strong>Guided incident walkthrough</strong>
-        <small>Progress from recorded workspace activity</small>
+        <small>
+          {props.storedAt ? "Progress from workspace records" : "Start with Database timeout"}
+        </small>
       </summary>
       {opened && <WalkthroughSteps {...props} />}
     </details>
@@ -125,6 +127,7 @@ function WalkthroughSteps({ storedAt, incident, serviceId }: WalkthroughContext)
       link: "Open replay",
     },
   ];
+  const next = steps.find(({ done }) => !done)?.name;
   return (
     <>
       {(details.error || remediations.error || traces.error || impact.error) && (
@@ -136,7 +139,7 @@ function WalkthroughSteps({ storedAt, incident, serviceId }: WalkthroughContext)
         {steps.map(({ name, detail, done, href, link }) => {
           const Icon = done ? CheckCircle2 : Circle;
           return (
-            <li key={name} data-recorded={done}>
+            <li key={name} data-recorded={done} aria-current={name === next ? "step" : undefined}>
               <Icon size={17} aria-hidden="true" />
               <div>
                 <strong>{name}</strong>

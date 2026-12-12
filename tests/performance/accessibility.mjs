@@ -25,6 +25,17 @@ try {
       }));
     });
   }
+  await page.goto(origin.href);
+  await page.getByRole("heading", { level: 1 }).waitFor();
+  await audit("Desktop landing");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .getByRole("navigation", { name: "Footer" })
+    .getByRole("link", { name: "GitHub" })
+    .waitFor();
+  const landingFits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+  await audit("390px landing");
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(new URL("/signup", origin).href);
   await page.getByRole("heading", { name: "Create your account" }).waitFor();
   await audit("Desktop signup");
@@ -87,8 +98,13 @@ try {
   await page.getByRole("button", { name: "Open navigation" }).click();
   await page.getByRole("link", { name: "Overview", exact: true }).waitFor();
   await audit("320px mobile navigation");
-  console.log(JSON.stringify({ checks, mobileFits, pageErrors }, null, 2));
-  if (!mobileFits || pageErrors.length || Object.values(checks).some((items) => items.length))
+  console.log(JSON.stringify({ checks, landingFits, mobileFits, pageErrors }, null, 2));
+  if (
+    !landingFits ||
+    !mobileFits ||
+    pageErrors.length ||
+    Object.values(checks).some((items) => items.length)
+  )
     process.exitCode = 1;
 } finally {
   await browser.close();

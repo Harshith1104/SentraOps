@@ -159,7 +159,16 @@ time,
   background: none;
   border: 0;
   border-radius: 0;
-  min-height: 99px;
+  min-height: 92px;
+}
+.metric-ledger .stat-card:first-child {
+  background: var(--input);
+}
+.metric-ledger .stat-card[data-tone="red"] :is(.stat-icon, .stat-value) {
+  color: var(--danger);
+}
+.metric-ledger .stat-card[data-tone="amber"] .stat-value {
+  color: var(--warning);
 }
 .metric-ledger .stat-card + .stat-card,
 .analytics-stats .stat-card + .stat-card {
@@ -182,6 +191,9 @@ time,
   grid-template-columns: minmax(0, 1.8fr) minmax(290px, 1fr);
   gap: 12px;
 }
+.dashboard-graphs.command-grid {
+  align-items: start;
+}
 .dashboard-bottom.command-grid {
   margin-bottom: 13px;
 }
@@ -189,7 +201,7 @@ time,
   background: linear-gradient(0deg, var(--input), var(--panel) 72%);
 }
 .activity-panel .chart-frame {
-  height: clamp(178px, 17vw, 248px);
+  height: clamp(178px, 15vw, 224px);
 }
 .activity-panel .chart-foot {
   border-top: 1px solid var(--soft-border);
@@ -329,7 +341,7 @@ time,
   min-height: 70px;
 }
 .landing-main {
-  padding-top: clamp(45px, 6.5vw, 96px);
+  padding-top: clamp(40px, 5vw, 74px);
 }
 .intro {
   grid-template-columns: minmax(295px, 0.82fr) minmax(0, 1.5fr);
@@ -341,13 +353,49 @@ time,
   font-size: 0.68rem;
 }
 .hero-copy h1 {
-  font-size: clamp(3.4rem, 5.9vw, 5.75rem);
+  font-size: clamp(3.05rem, 5.1vw, 5.15rem);
   font-weight: 650;
-  letter-spacing: -0.085em;
-  line-height: 0.91;
+  letter-spacing: -0.07em;
+  line-height: 0.99;
 }
 .hero-copy h1 > * {
   display: block;
+}
+.hero-copy h1 span {
+  max-width: 9ch;
+}
+.hero-copy h1 em {
+  font-size: 0.83em;
+}
+.investigation-execution {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 22px;
+  margin: 0;
+  padding-bottom: 13px;
+}
+.investigation-execution dt {
+  margin-bottom: 3px;
+  color: var(--muted);
+  font: 0.68rem var(--mono);
+}
+.investigation-execution dd {
+  margin: 0;
+  color: var(--text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.investigation-execution small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.investigation-outcome {
+  padding-top: 12px;
+  border-top: 1px solid var(--soft-border);
+}
+.investigation-outcome p {
+  margin: 8px 0 0;
 }
 .investigation-summary {
   display: grid;
@@ -387,6 +435,27 @@ time,
   margin-top: 21px;
   max-width: 36ch;
 }
+.landing-proof {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 25px;
+  margin: clamp(24px, 3vw, 42px) 0 0;
+  padding: 8px 0;
+  border-block: 1px solid var(--soft-border);
+  color: var(--muted);
+  list-style: none;
+}
+.landing-proof a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 8px;
+  font: 0.74rem var(--mono);
+}
+.landing-proof a:hover,
+.landing-proof a svg:first-child {
+  color: var(--accent);
+}
 .command-preview {
   min-width: 0;
   background-color: var(--panel);
@@ -420,7 +489,7 @@ time,
   background: var(--input);
 }
 .landing-workflow {
-  margin-top: clamp(40px, 6vw, 82px);
+  margin-top: clamp(20px, 3vw, 42px);
 }
 .landing-workflow h2 {
   font-size: 1.03rem;
@@ -659,6 +728,13 @@ time,
   margin-bottom: 12px;
   border-inline-start: 2px solid var(--accent);
 }
+.demo-walkthrough li[aria-current="step"] {
+  background: var(--accent-wash);
+  box-shadow: inset 2px 0 var(--accent);
+}
+.demo-walkthrough li[aria-current="step"] svg {
+  color: var(--accent);
+}
 .registry-list .entity-card {
   padding: 15px var(--space-panel);
   border: 0;
@@ -762,11 +838,8 @@ time,
   .hero-copy h1 {
     font-size: clamp(3.2rem, 12vw, 5rem);
   }
-  .hero-copy h1 > span {
-    display: inline;
-  }
-  .hero-copy h1 > span + span {
-    margin-inline-start: 0.17em;
+  .hero-copy h1 span {
+    max-width: none;
   }
   .auth-aside {
     display: none;

@@ -4,9 +4,9 @@
 
 Open the workspace UI and choose **Explore live demo**. Signed-in users can also create a private demo workspace from **Demo Lab** and switch between it and their regular workspaces. Each demo receives its own simulated commerce application, seven services, runbooks, deployments, and observation history.
 
-Expand **Guided incident walkthrough** in Demo Lab. It reads stored telemetry, trace and incident records, evidence reports, approvals and verified recovery. Reopen the guide after working elsewhere in the workspace to follow the same fault. **Open replay** becomes available after the resolution is recorded.
+In **Demo Lab**, use **Trigger database timeout** to start the recruiter walkthrough, then expand **Guided incident walkthrough**. The highlighted step is the first one still waiting on a workspace record. Follow its links through the waterfall, topology, investigation and recovery. Reopen the guide after working elsewhere to continue the same fault. **Open replay** becomes available after resolution is recorded.
 
-In the incident's **Investigation** tab, the summary shows hypothesis and source counts. Open **Browse evidence** and filter by record type. Live reports with exact excerpts let you inspect the highlighted passage and open its original record.
+In the incident's **Investigation** tab, the summary shows the provider, configuration, execution time, source count and verification method. The report groups diagnostic hypotheses with their supporting and contradictory evidence. Open **Browse evidence** and filter by record type. Live reports with exact excerpts let you inspect the highlighted passage and open its source record.
 
 For the full handover workflow, create an account, create a workspace, and register a regular application and service first. Connect the optional standalone sample to that service to confirm SDK ingestion. Then open the separate simulated workspace from **Demo Lab** and run the incident workflow below.
 

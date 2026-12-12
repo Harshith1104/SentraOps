@@ -15,7 +15,7 @@ export function ImpactPanel({ serviceId, incidentId }: { serviceId: string; inci
     <div className="stack padded">
       <Panel
         title="Dependency impact"
-        subtitle="Declared paths indicate potential exposure. Health and incident records indicate observed degradation."
+        subtitle="Declared paths show which services could be affected. The health column shows their recorded state."
       >
         {data.incident && (
           <p className="padded">
@@ -78,7 +78,7 @@ function Paths({ title, entries }: { title: string; entries: ImpactPath[] }) {
               <tr>
                 <th>Service</th>
                 <th>Declared request path</th>
-                <th>Operational evidence</th>
+                <th>Observed health and incidents</th>
               </tr>
             </thead>
             <tbody>

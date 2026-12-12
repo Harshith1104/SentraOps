@@ -127,3 +127,8 @@
     max-height: 16rem;
   }
 }
+.trace-offset {
+  margin-block-start: 4px;
+  font: 0.68rem var(--mono);
+  font-variant-numeric: tabular-nums;
+}

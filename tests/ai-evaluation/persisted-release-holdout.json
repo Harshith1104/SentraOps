@@ -1,0 +1,64 @@
+[
+  {
+    "name": "independent write and allocator faults in one agent",
+    "service": [
+      [
+        "audit-agent",
+        "The allocator refused a new buffer because the process had exhausted its locked-memory quota.",
+        "The archive write was rejected because the output directory's mount became read-only."
+      ]
+    ],
+    "expected": ["exhausted its locked-memory quota", "mount became read-only"]
+  },
+  {
+    "name": "a successful follow-up probe alongside one recorded fault",
+    "service": [
+      [
+        "search-adapter",
+        "The request failed after certificate validation found a hostname mismatch.",
+        "A later probe successfully opened a TLS connection using the configured hostname."
+      ]
+    ],
+    "expected": ["certificate validation found a hostname mismatch"]
+  },
+  {
+    "name": "repeated observations of one broker fault",
+    "service": [
+      [
+        "event-dispatcher",
+        "The broker rejected publication because the message exceeded the configured size limit.",
+        "The publish retry was rejected because the message exceeded the configured size limit."
+      ]
+    ],
+    "expected": ["message exceeded the configured size limit"]
+  },
+  {
+    "name": "independent failure mechanisms across three delivery services",
+    "service": [
+      [
+        "dispatch-api",
+        "Shipment writes failed because the shipping ledger exceeded its transaction quota."
+      ],
+      [
+        "label-maker",
+        "The image converter terminated because its codec shared library could not be loaded."
+      ],
+      [
+        "carrier-sync",
+        "The partner endpoint refused requests after its client certificate expired."
+      ]
+    ],
+    "expected": [
+      "exceeded its transaction quota",
+      "codec shared library could not be loaded",
+      "client certificate expired"
+    ]
+  },
+  {
+    "name": "recorded outcomes provide no mechanism",
+    "service": [
+      ["meter-ingest", "The requests returned HTTP 500.", "The operations failed with HTTP 503."]
+    ],
+    "expected": []
+  }
+]

@@ -213,6 +213,13 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
     : [];
   const cards = [
     {
+      label: "Active incidents",
+      value: totals ? numeric(totals.active) : "—",
+      icon: Siren,
+      tone: totals?.critical ? "red" : totals?.active ? "amber" : "teal",
+      detail: totals?.active ? totals.critical + " critical" : "Open and in progress",
+    },
+    {
       label: "Total services",
       value: totals ? numeric(totals.services) : "—",
       icon: Server,
@@ -220,13 +227,6 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
       detail: totals
         ? totals.applications + " " + (totals.applications === 1 ? "application" : "applications")
         : "Registered services",
-    },
-    {
-      label: "Active incidents",
-      value: totals ? numeric(totals.active) : "—",
-      icon: Siren,
-      tone: "red",
-      detail: totals ? totals.critical + " critical" : "Awaiting incident data",
     },
     {
       label: "Request volume",
@@ -334,7 +334,7 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
       )}
       <div className="stat-grid metric-ledger">
         {cards.map(({ label, value, icon: Icon, tone, detail }) => (
-          <article key={label} className="stat-card">
+          <article key={label} className="stat-card" data-tone={tone}>
             <div className="stat-label">
               <span className={"stat-icon " + tone}>
                 <Icon size={16} />
@@ -544,6 +544,7 @@ export function Dashboard({ detail = false }: { detail?: boolean }) {
                       {entry.serviceName} · {relative(entry.detectedAt)}
                     </small>
                   </span>
+                  {entry.status === "resolved" && <Badge value="resolved" />}
                   <ArrowUpRight size={14} />
                 </Link>
               ))}

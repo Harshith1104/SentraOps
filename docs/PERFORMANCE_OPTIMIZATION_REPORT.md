@@ -1,5 +1,18 @@
 # Performance optimization report
 
+## Final matched release comparison · 12 December 2026
+
+Both revisions were compiled on the same Windows workstation and ran against the same WSL MongoDB and Redis services with separate databases and queue prefixes. Each sample used a fresh workspace, four ingest clients, eight dashboard readers and 120 dashboard requests. The two samples at each size alternated revision order. No live inference ran during the comparison.
+
+| Observations | `0b2d6f3` dashboard p95 | Release dashboard p95 | Stored per successful run |
+| ------------ | ----------------------- | --------------------- | ------------------------- |
+| 800          | 30.43–41.55 ms          | 29.15–33.07 ms        | 800/800                   |
+| 10,000       | 72.76–75.06 ms          | 53.96–71.85 ms        | 10,000/10,000             |
+
+All eight included runs returned zero HTTP errors. One earlier 10,000-observation repeat stored every record and hit the API's request limit after several back-to-back runs. That attempt returned 62 dashboard HTTP 429 responses and was repeated after the limiter window elapsed. The dashboard query, telemetry ingestion, and operational worker source paths are identical between the compared revisions. The local results provide no basis for reverting or caching those paths. Hosted performance remains unmeasured.
+
+Cold desktop Chromium at 1440 × 900 transferred 122,399 encoded JavaScript bytes in one request for the landing page. The 480, 800 and 1200 px WebP previews weigh 13,944, 33,258 and 59,188 bytes respectively. The repeated adaptive holdout reproduced 8/8 detections and 6/32 normal alerts for the current policy, versus 7/8 and the same 6/32 normal alerts for the confirmation candidate. The release keeps the current policy. [Browser harness](../tests/performance/browser.mjs) · [Detector harness](../tests/performance/anomaly.ts)
+
 ## Hyderabad release checkpoint · 12 December 2026
 
 The compiled Windows loopback measured **55.74 ms** at 800 observations and **77.89 ms** at 10,000 with inference idle. The matched repeat after restarting the compiled services measured **49.82 ms** and **68.77 ms**. Each workload used 120 dashboard requests, eight readers and four ingest clients. All observations persisted and every run had zero HTTP errors. These samples were slower than the preceding idle checkpoint and all were below 100 ms. The final cold Chromium landing transferred **122,252 encoded JavaScript bytes**, within three bytes of the preceding checkpoint. This release kept the dashboard query and telemetry ingestion paths in place.

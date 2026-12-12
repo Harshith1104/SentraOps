@@ -741,35 +741,41 @@ function InvestigationView({
         title="Evidence investigation"
         subtitle={incident?.serviceName}
         action={<Badge value={record.state} />}
+        className="investigation-brief"
       >
         <div className="padded">
-          <p className="muted">
-            {titleCase(record.configuration ?? "agentic")} configuration
-            {record.model ? " · " + record.model : ""}
-            {record.verification
-              ? " · " +
-                (record.verification.method === "exact-excerpt"
-                  ? "Source excerpts checked"
-                  : "Citation scope checked")
-              : ""}
-          </p>
-          <div className="actions">
-            <span className="mono muted">
-              {record.mode === "deterministic"
-                ? "Deterministic evidence analysis"
-                : record.mode
-                  ? titleCase(record.mode)
-                  : "Awaiting analysis"}
-            </span>
+          <dl className="investigation-execution">
+            <div>
+              <dt>Provider</dt>
+              <dd>
+                {record.mode === "deterministic"
+                  ? "Deterministic evidence analysis"
+                  : record.mode
+                    ? titleCase(record.mode)
+                    : "Awaiting analysis"}
+                {record.model && <small>{record.model}</small>}
+              </dd>
+            </div>
+            <div>
+              <dt>Configuration</dt>
+              <dd>{titleCase(record.configuration ?? "agentic")}</dd>
+            </div>
             {record.elapsedMs !== undefined && (
-              <span className="muted">· {record.elapsedMs} ms</span>
+              <div>
+                <dt>Execution time</dt>
+                <dd>{(record.elapsedMs / 1000).toFixed(2)} s</dd>
+              </div>
             )}
-          </div>
+          </dl>
           {error && <Problem message={error} />}
           {active && (
             <div className="inline-banner">
               <LoaderCircle className="rotating" size={17} />
-              <span>Collecting evidence and validating citations…</span>
+              <span>
+                {record.state === "queued"
+                  ? "Waiting for an investigation worker…"
+                  : "The investigation worker is running…"}
+              </span>
               {canReview && (
                 <button
                   className="button secondary small"
@@ -789,11 +795,17 @@ function InvestigationView({
           )}
           {report && (
             <>
-              <p>{report.summary}</p>
-              <Badge
-                value={report.status === "insufficient_evidence" ? "high" : "healthy"}
-                text={titleCase(report.status)}
-              />
+              <div className="investigation-outcome">
+                <Badge
+                  value={report.status === "insufficient_evidence" ? "high" : "healthy"}
+                  text={
+                    report.status === "insufficient_evidence"
+                      ? "Insufficient evidence"
+                      : "Findings available"
+                  }
+                />
+                <p>{report.summary}</p>
+              </div>
               <dl className="investigation-summary">
                 <div>
                   <dt>Hypotheses</dt>
@@ -863,7 +875,7 @@ function InvestigationView({
                   <p>{report.affectedComponents.join(", ") || "Unconfirmed"}</p>
                 </div>
                 <div className="report-section">
-                  <h3>Root cause hypotheses</h3>
+                  <h3>Diagnostic hypotheses</h3>
                   {report.hypotheses.length ? (
                     report.hypotheses.map((item, index) => {
                       const supporting = lookup(item.supporting);
@@ -919,6 +931,8 @@ function InvestigationView({
                     <p className="muted">The available evidence did not support a hypothesis.</p>
                   )}
                 </div>
+                <ReportList title="Missing information" items={report.missingInformation} />
+                <ReportList title="Limitations" items={report.limitations} />
                 <ReportList title="Recommended actions" items={report.recommendedActions} />
                 <div className="report-section">
                   <h3>Relevant runbooks</h3>
@@ -928,8 +942,6 @@ function InvestigationView({
                     <p className="muted">No runbooks cited.</p>
                   )}
                 </div>
-                <ReportList title="Missing information" items={report.missingInformation} />
-                <ReportList title="Limitations" items={report.limitations} />
                 <ReportList title="Risk considerations" items={report.risks} />
                 <div className="report-section">
                   <h3>Engineer review</h3>

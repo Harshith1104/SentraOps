@@ -435,6 +435,56 @@ def test_hybrid_deadline_includes_the_followup_call(monkeypatch):
     assert result.json()["detail"]["code"] == "provider_timeout"
 
 
+def test_hybrid_rechecks_a_disputed_same_service_observation(monkeypatch):
+    import asyncio
+    from main import MechanismSelection, observed_report, select_hybrid
+
+    primary = reference("log:primary", "log", "The archive write stopped because the mount was read-only.")
+    second = reference("log:secondary", "log", "The SMTP relay rejected the account credentials.")
+    healthy = reference("log:healthy", "log", "A later probe successfully opened an SMTP connection.")
+    records = [item.model_copy(update={"service": "exporter"}) for item in [primary, second, healthy]]
+    calls = []
+
+    async def select(_mode, _schema, payload, _instructions):
+        evidence = {item["id"]: item["type"] for item in payload["evidence"]}
+        calls.append(evidence)
+        selection = (
+            MechanismSelection(source=primary.id, additional=[healthy.id], contradictory=[second.id], runbooks=[])
+            if len(calls) == 1 else
+            MechanismSelection(source=second.id, contradictory=[], runbooks=[])
+        )
+        return selection, {}, set(evidence)
+
+    monkeypatch.setattr("main.provider_request", select)
+    request = Investigation(service="exporter", title="Exporter faults", kind="error_rate", evidence=records)
+    selection, _, supplied = asyncio.run(select_hybrid("ollama", request))
+    report = observed_report(request, selection, [item for item in records if item.id in supplied])
+    assert calls[1] == {second.id: "log", primary.id: "incident"}
+    assert [item.supporting for item in report.hypotheses] == [[primary.id], [second.id]]
+    assert [item.contradictory for item in report.hypotheses] == [[], []]
+
+
+def test_hybrid_does_not_follow_up_on_an_unattributed_trace(monkeypatch):
+    import asyncio
+    from main import MechanismSelection, select_hybrid
+
+    source = reference("log:storage", "log", "The storage service lost its write quorum.")
+    source = source.model_copy(update={"service": "storage"})
+    trace = reference("trace:caller", "trace", "The upstream request returned HTTP 504 in 1200 ms.")
+    calls = []
+
+    async def select(_mode, _schema, payload, _instructions):
+        calls.append(payload)
+        return MechanismSelection(source=source.id, contradictory=[], runbooks=[]), {}, {source.id, trace.id}
+
+    monkeypatch.setattr("main.provider_request", select)
+    request = Investigation(service="storage", title="Storage fault", kind="error_rate", evidence=[source, trace])
+    selection, _, supplied = asyncio.run(select_hybrid("ollama", request))
+    assert len(calls) == 1
+    assert selection.source == source.id
+    assert supplied == {source.id, trace.id}
+
+
 @pytest.mark.parametrize(("reference_id", "status_code"), [("E1", 200), ("E3", 502)])
 def test_live_hybrid_resolves_only_supplied_provider_references(monkeypatch, reference_id, status_code):
     monkeypatch.setenv("AI_PROVIDER", "ollama")

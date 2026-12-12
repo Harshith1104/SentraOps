@@ -1,5 +1,13 @@
 # Implementation status
 
+## Final release verification · 12 December 2026
+
+- Validated the Oracle browser-authenticated CLI session and fixed SDK keyword arguments for boot and block volume inventory. The live apply created the dedicated restricted network and reached Oracle's bounded compute retry. Hyderabad AD-1 rejected both sizes. The follow-up inventory confirmed zero VMs, boot volumes, block volumes and public IPs. [Deployment checkpoint](DEPLOYMENT.md#hyderabad-cli-provisioning)
+- Confirmed the final one-attempt capacity check received the same rejection. OCI reported zero cost entries at the time of the query. Public HTTPS, hosted restart and backup acceptance await compute capacity. [Deployment](DEPLOYMENT.md)
+- Improved the matched five-case investigation replay from 2/5 to 5/5. The fresh persisted holdout passed 5/5, the frozen supplied-evidence regression passed 20/20 on its first pass, and the credential-free deterministic evaluation passed 5/5. MiniLM retrieval and the three-service review are intact. [AI evaluation](AI_EVALUATION_RESULTS.md)
+- Verified 98 automated tests, the Firefox and WebKit recruiter workflows and zero axe violations across 16 sampled views. The compiled local app is ready on loopback. [Release report](FINAL_DELIVERY_REPORT.md)
+- Repeated dashboard measurements against `0b2d6f3` on the same host and found no basis for a query rollback. The adaptive confirmation experiment still missed one labelled fault with no false-alert reduction. [Performance results](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
 ## Hyderabad rollout · 12 December 2026
 
 - Installed Oracle OCI CLI 3.98.0 in an isolated user environment, launched the official browser flow, and created a dedicated local SSH key. Tenancy inventory and provisioning require the Oracle callback to complete. Use the CLI command and then the read-only inventory in the deployment guide. [Deployment](DEPLOYMENT.md#hyderabad-cli-provisioning)

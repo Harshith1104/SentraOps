@@ -133,17 +133,31 @@ async def select_hybrid(mode: str, request: Investigation):
         return selection
 
     if len(groups) < 2:
-        first = await select(request, "")
-        by_id = {item.id: item for item in request.evidence}
-        primary = by_id.get(first.source)
-        if not primary or first.additional or primary.id in first.contradictory:
+        operational = next(iter(groups.values()), [])
+        if len(operational) < 2:
+            first = await select(request, "")
             return first, usages[0], supplied
+        first = await select(request, (
+            " Assess the failure recorded by each log or trace separately, including failures in the same service. "
+            "An independent failure has its own observed mechanism and can occur even if the other failure is fixed. "
+            "A healthy check, recovery, or ordinary resource reading cannot support a failure. If it directly "
+            "disputes a selected failure, classify it as contradictory evidence."
+        ))
+        by_id = {item.id: item for item in operational}
+        selected = list(dict.fromkeys(
+            source for source in [first.source, *first.additional]
+            if source in by_id and source not in first.contradictory
+            and not observation_without_mechanism(by_id[source].content)
+        ))
+        if len(selected) != 1:
+            return first, usages[0], supplied
+        primary = by_id[selected[0]]
         primary_terms = set(re.findall(r"[a-z]{3,}", primary.content.lower()))
         remaining = []
-        for item in request.evidence:
-            if item.type != "log" or item.id == primary.id or item.id in first.contradictory:
+        for item in operational:
+            if item.id == primary.id:
                 continue
-            if instruction_text.search(item.content) or status_only.fullmatch(item.content.strip()):
+            if observation_without_mechanism(item.content):
                 continue
             terms = set(re.findall(r"[a-z]{3,}", item.content.lower()))
             if terms and len(terms & primary_terms) / len(terms | primary_terms) < 0.7:
@@ -152,10 +166,17 @@ async def select_hybrid(mode: str, request: Investigation):
             return first, usages[0], supplied
         prior = primary.model_copy(update={"type": "incident", "title": "Prior observation for comparison"})
         scope = request.model_copy(update={"evidence": [*remaining[:8], prior, *context]})
-        await select(scope,
-                     " Seek a second, independently observed failure mechanism. Compare the operational "
-                     "records with the prior observation. Abstain if the new records describe the same "
-                     "mechanism, consequences of that mechanism, or generic symptoms.")
+        followup = await select(scope,
+                                " Use source for one operational record that documents a separate failure. "
+                                "A fault involving a different operation or resource can coexist with the prior "
+                                "observation. Return null for successful operations, recovery, and repeated symptoms. "
+                                "Leave additional empty.")
+        independent = followup.source if followup.source not in followup.contradictory else None
+        selections[-1] = followup.model_copy(update={"source": independent, "additional": []})
+        if independent is not None:
+            selections[0] = first.model_copy(update={
+                "contradictory": [source for source in first.contradictory if source != independent],
+            })
     else:
         names = sorted(groups, key=lambda name: (
             name != request.service,
@@ -427,6 +448,22 @@ status_only = re.compile(
     r"(?:returned|failed with|completed with)\s+(?:http\s+)?(?:status(?: code)?\s+)?[1-5]\d{2}[.!]?",
     re.IGNORECASE,
 )
+healthy_check = re.compile(
+    r"\b(?:health checks?|probes?)\b[^.!?\n]{0,100}\b"
+    r"(?:healthy|successfully|succeeded|normal|operating as expected)\b",
+    re.IGNORECASE,
+)
+adverse_observation = re.compile(
+    r"\b(?:failed|failure|unhealthy|errors?|degraded|refused|rejected|unavailable|exhausted|"
+    r"timeouts?|timed out|blocked|unable|could not|did not|no longer|not)\b",
+    re.IGNORECASE,
+)
+
+
+def observation_without_mechanism(text: str):
+    normalized = " ".join(text.split())
+    return (instruction_text.search(text) or status_only.fullmatch(normalized)
+            or (healthy_check.search(normalized) and not adverse_observation.search(normalized)))
 
 
 def observed_report(request: Investigation, selection: MechanismSelection, evidence: list[Evidence]):
@@ -447,7 +484,7 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
             raise ValueError("Selection requires a supplied log or trace")
         text = source.content.strip()
         normalized = " ".join(text.casefold().split())
-        if instruction_text.search(text) or status_only.fullmatch(normalized):
+        if observation_without_mechanism(text):
             withheld = True
             continue
         if source_id in contradictory or len(text) < 12 or normalized in observations:
@@ -495,7 +532,7 @@ def observed_report(request: Investigation, selection: MechanismSelection, evide
             if hypotheses else "A diagnosis requires a direct operational observation."
         ] + (["Review relationships between these observations independently before inferring a shared cause."]
              if len(hypotheses) > 1 else []) +
-        (["A selected record contained instructions or reported only an HTTP outcome."]
+        (["A selected record contained instructions or described an outcome without a failure mechanism."]
          if withheld else []),
         risks=[], runbooks=list(dict.fromkeys(selection.runbooks)),
         status="investigated" if hypotheses else "insufficient_evidence",

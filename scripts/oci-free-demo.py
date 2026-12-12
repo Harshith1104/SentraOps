@@ -98,11 +98,12 @@ def cloud(args):
         subscription_services = None
 
     def boot_volumes():
-        return [row for compartment in compartments for row in listing(block.list_boot_volumes, ad, compartment)
+        return [row for compartment in compartments
+                for row in listing(block.list_boot_volumes, availability_domain=ad, compartment_id=compartment)
                 if row.lifecycle_state not in {"TERMINATED", "TERMINATING"}]
 
     boot = boot_volumes()
-    volumes = [row for compartment in compartments for row in listing(block.list_volumes, compartment)
+    volumes = [row for compartment in compartments for row in listing(block.list_volumes, compartment_id=compartment)
                if row.lifecycle_state not in {"TERMINATED", "TERMINATING"}]
     public_ips = [
         row for compartment in compartments
@@ -227,7 +228,7 @@ def cloud(args):
         raise RuntimeError("The named subnet does not match the exact SSH, HTTP and HTTPS ingress.")
 
     if not existing:
-        attempts = (sizes + [sizes[-1]])[:3]
+        attempts = (sizes + [sizes[-1]])[:args.capacity_attempts]
         for index, (cpus, memory) in enumerate(attempts):
             if index:
                 time.sleep(18 * index + random.uniform(0, 5))
@@ -287,6 +288,7 @@ if __name__ == "__main__":
     parser.add_argument("--free-tier-confirmed", action="store_true")
     parser.add_argument("--ssh-cidr")
     parser.add_argument("--public-key", type=Path)
+    parser.add_argument("--capacity-attempts", type=int, choices=range(1, 4), default=3)
     arguments = parser.parse_args()
     try:
         cloud(arguments)

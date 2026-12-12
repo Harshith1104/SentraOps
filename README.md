@@ -1,14 +1,18 @@
 # SentraOps
 
-**Detect. Diagnose. Resolve.**
+**Incident response with evidence.**
 
-SentraOps is a multi-tenant observability and incident management platform. Teams collect telemetry, detect threshold breaches, investigate incidents against workspace evidence, and publish a postmortem. The local demo runs the same ingestion, queue, investigation, and reporting paths with a simulated commerce platform.
+SentraOps connects a failing request to its telemetry, service dependencies, cited AI findings, and engineer-approved recovery. The isolated Demo Lab runs those product paths with a simulated commerce platform and a credential-free investigation provider.
 
-Sentra Command is the workspace for monitoring, triage and incident response. [See the workflow and before-and-after captures](docs/REDESIGN_REPORT.md)
+[Run locally](#run-locally) · [Demo walkthrough](docs/DEMO_GUIDE.md) · [Engineering results](docs/FINAL_DELIVERY_REPORT.md) · [Known limitations](docs/KNOWN_ISSUES.md)
 
-[Verified delivery](docs/FINAL_DELIVERY_REPORT.md) · [Demo guide](docs/DEMO_GUIDE.md) · [Known limitations](docs/KNOWN_ISSUES.md)
+**Public deployment** is blocked by OCI Ampere A1 capacity in Hyderabad AD-1. The dedicated network is in place and the ARM64 deployment profile has passed CI. [Deployment status and resume commands](docs/DEPLOYMENT.md#hyderabad-cli-provisioning)
 
 ![SentraOps overview with simulated service telemetry](docs/screenshots/overview-1440.png)
+
+[Investigation workspace](docs/screenshots/investigation-1440.png) · [Guided Demo Lab](docs/screenshots/expansion/guided-demo-1440.png) · [Mobile overview](docs/screenshots/overview-390.png)
+
+The recruiter walkthrough starts with **Explore live demo**. In Demo Lab, trigger **Database timeout**, then follow the stored incident through its request waterfall, potential blast radius, cited investigation, approved recovery, and replay. [Step-by-step demo](docs/DEMO_GUIDE.md)
 
 ## Capabilities
 
@@ -83,7 +87,7 @@ docker compose down
 
 Open [SentraOps](http://127.0.0.1:5173) and [the API documentation](http://127.0.0.1:5173/api/docs/). Complex components share the internal Compose network. MongoDB and Redis bind to host loopback for local tooling.
 
-GitHub Actions verified the containerized workflow, Redis reconnect and persistence across a restart. Public deployment awaits an authorized host, DNS and private database and queue access. [Hosted deployment](docs/DEPLOYMENT.md)
+GitHub Actions verified the containerized workflow, Redis reconnect, restart persistence, and backup restoration. [CI runs](https://github.com/Harshith1104/SentraOps/actions) · [Hosted deployment](docs/DEPLOYMENT.md)
 
 To enable optional metrics, traces, and the sample HTTP service:
 

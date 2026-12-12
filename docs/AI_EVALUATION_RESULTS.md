@@ -1,5 +1,21 @@
 # Investigation evaluation results
 
+## Final release · 12 December 2026
+
+The release keeps `846138f`'s bounded three-service analysis and adds one same-service follow-up when the first response leaves an independent attributed observation unresolved. It rechecks tentative contradictory classifications and withholds successful health checks that contain no failure mechanism. Reports continue to quote only verified source excerpts. MiniLM remains the default when local embeddings are enabled. Lexical fallback and explicit hybrid retrieval remain available.
+
+The matched development replay used five reviewed cases from the earlier persisted fixture on both revisions, with the same local Ollama `qwen2.5-coder:7b` model and compiled telemetry, queue, and persistence path. The fresh holdout was evaluated separately. End-to-end times below include ingestion, detection, retrieval, inference, and polling for the persisted result.
+
+| Persisted workload         | Strict passes | Mechanisms matched | Valid citations and structure | Unsupported hypotheses | p50 / p95           |
+| -------------------------- | ------------- | ------------------ | ----------------------------- | ---------------------- | ------------------- |
+| Matched baseline `846138f` | 2/5           | 9/11               | 5/5                           | 1                      | 8.290 s / 11.031 s  |
+| Matched release            | 5/5           | 11/11              | 5/5                           | 0                      | 10.101 s / 10.210 s |
+| Fresh release holdout      | 5/5           | 7/7                | 5/5                           | 0                      | 8.258 s / 10.072 s  |
+
+Both matched three-service cases passed on each revision. The release holdout passed a third three-service case, two same-service mechanisms, a repeated mechanism, one successful follow-up probe, and the expected abstention. The two release runs retrieved all labelled mechanisms. The local dashboard still uses the same bounded detection policy. [Frozen holdout](../tests/ai-evaluation/persisted-release-holdout.json) · [Persisted runner](../tests/ai-evaluation/persisted-pipeline.mjs)
+
+The final supplied-evidence pipeline `ce677c5926ad` passed **20/20 on its first pass**, with 25/25 mechanisms, 20/20 citation and structure checks, 5/5 expected abstentions, and no provider errors, timeouts, or fallbacks. Its p50 was 2.054 s and p95 was 3.786 s. An earlier candidate first pass was 18/20 with one provider HTTP error and one unsupported unattributed trace. The final pipeline bounds the follow-up to observations attributed to the same service. A separate preflight on the workstation's default Ollama process failed because its CUDA runner terminated. The compared runs used a separate local Ollama process with pinned CUDA host allocation disabled. The deterministic evaluation passed **5/5**. All evaluation data was simulated. Exact source verification and these labelled outcomes measure provenance and fixture-level diagnostic correctness.
+
 ## Bounded three-service review · 12 December 2026
 
 The six reviewed development cases passed **6/6** with **9/9** mechanisms. Both earlier partial cases completed. The separate, frozen 12-case fixture ran through compiled telemetry ingestion, detection, retrieval, graph context, Ollama, and MongoDB persistence. It passed **9/12**, with **16/16** labelled mechanisms retrieved, **14/16** identified, **12/12** valid citation and structure checks, and **3/3** appropriate abstentions. The foreign-workspace evidence request was denied. There were no provider failures, timeouts, or fallbacks.

@@ -196,6 +196,7 @@ function ObjectiveDetail({ data, edit }: { data: ReliabilitySnapshot; edit?: () 
               max={1}
               value={Math.min(1, summary.budgetConsumed)}
               aria-label="Error budget used"
+              aria-valuetext={format(summary.budgetConsumed * 100, "%")}
             />
           )}
           <p className="muted">

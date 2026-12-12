@@ -211,7 +211,7 @@ function Waterfall({ detail }: { detail: TraceDetail }) {
               <thead>
                 <tr>
                   <th>Span / service</th>
-                  <th>Timeline</th>
+                  <th>Time after trace start</th>
                   <th>Duration</th>
                   <th>Status</th>
                 </tr>
@@ -255,6 +255,7 @@ function Waterfall({ detail }: { detail: TraceDetail }) {
                           }}
                         />
                       </div>
+                      <small className="trace-offset">{Date.parse(item.at) - axis} ms</small>
                     </td>
                     <td>{item.durationMs} ms</td>
                     <td>

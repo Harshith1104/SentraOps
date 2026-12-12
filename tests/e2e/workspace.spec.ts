@@ -111,7 +111,9 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   page,
 }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Detect. Diagnose. Resolve." })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Incident response with evidence." }),
+  ).toBeVisible();
   await screenshot(page, "landing-1440");
   await page.getByRole("button", { name: "Explore live demo" }).click();
   await expect(page.getByRole("heading", { name: "Overview", exact: true })).toBeVisible();
@@ -146,6 +148,7 @@ test("runs a simulated incident from generated signal to reviewed evidence and r
   const walkthrough = page.locator("details.demo-walkthrough");
   await expect(walkthrough.getByRole("link", { name: "Open waterfall" })).toBeVisible();
   await expect(walkthrough.getByRole("link", { name: "Open topology" })).toBeVisible();
+  await expect(walkthrough.locator('[aria-current="step"]')).toContainText("Investigate");
   await expect(walkthrough.getByRole("link", { name: "Open replay" })).toHaveCount(0);
   await screenshot(page, "demo-lab-1440");
   await primaryNav.getByRole("link", { name: "Deployments", exact: true }).click();

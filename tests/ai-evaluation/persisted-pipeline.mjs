@@ -87,7 +87,10 @@ try {
 if (run.fixture !== identity || run.pipeline !== pipeline)
   throw new Error("Use a separate checkpoint for a different fixture or investigation pipeline.");
 
-const base = "http://127.0.0.1:4000/api/v1";
+const origin = new URL(process.env.PERSISTED_AI_API_URL ?? "http://127.0.0.1:4000");
+if (origin.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(origin.hostname))
+  throw new Error("The persisted evaluation requires a loopback API.");
+const base = new URL("/api/v1", origin).href;
 async function call(path, token, method = "GET", body) {
   const response = await fetch(base + path, {
     method,
