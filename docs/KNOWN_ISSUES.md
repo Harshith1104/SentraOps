@@ -2,7 +2,7 @@
 
 ## Compact cloud candidate · 13 December 2026
 
-- The existing Aiven Free service uses snapshot-based Valkey persistence without AOF. A lost datastore node can lose recently accepted queue writes. Render also needs verified payment safeguards before any activation. Public HTTPS, managed MongoDB and complete hosted acceptance remain pending. [Deployment gates](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+- The compact demo recovers accepted work from MongoDB if Aiven loses queue state. Render Free and Atlas M0 are provisioned, with application startup blocked until the authenticated Render outbound ranges are applied to both datastores. Public HTTPS, hosted cold-start timing and complete hosted acceptance remain pending. [Deployment gates](DEPLOYMENT.md#compact-on-demand-demo-candidate)
 
 ## Current release · 12 December 2026
 

@@ -59,6 +59,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
 
 With Docker and Compose, use `docker compose up --build --wait`. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and select **Explore live demo**. [Local Compose details](docs/DEPLOYMENT.md#local-compose)
 
-**Public deployment status.** Render's Free workspace and Singapore Atlas M0 are selected. The compact profile includes durable queue recovery and awaits hosted acceptance. [Compact deployment](docs/DEPLOYMENT.md#compact-on-demand-demo-candidate) · [OCI activation](docs/DEPLOYMENT.md#hyderabad-cli-provisioning)
+**Public deployment status.** Render Free and Atlas M0 are provisioned in Singapore. The compact profile passed queue-loss recovery in CI. Public HTTPS awaits the Render network allowlists and hosted acceptance. [Compact deployment](docs/DEPLOYMENT.md#compact-on-demand-demo-candidate) · [OCI activation](docs/DEPLOYMENT.md#hyderabad-cli-provisioning)
 
 [System design](docs/SYSTEM_DESIGN.md) · [Security and tenancy](docs/SECURITY.md) · [Distributed tracing](docs/TRACING.md) · [AI engineering](docs/AI_ENGINEERING.md) · [Known limits](docs/KNOWN_ISSUES.md)

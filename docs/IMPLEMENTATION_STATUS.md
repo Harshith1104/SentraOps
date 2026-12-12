@@ -2,8 +2,9 @@
 
 ## Durable job recovery · 13 December 2026
 
-- Render Hobby billing was confirmed by the account owner with no payment method. Atlas accepted one AWS Singapore M0 request. Public readiness and end-to-end hosted acceptance are pending.
-- The MongoDB ledger and tenant-scoped worker leases passed five disposable integration tests covering Redis publication failure and reconnect, queue-state loss, simultaneous reconciliation, interruption, terminal retries, and expired guests. The two existing worker lanes and deterministic provider remain in use. [Deployment and recovery design](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+- Render Hobby billing was confirmed by the account owner with no payment method. AWS Singapore Atlas M0 `sentraops-demo` reached `IDLE` with a cluster-scoped application user. Render provisioned one Singapore Free service with auto-deploy off and accepted the application build. Startup failed while Atlas ingress was closed. The authenticated service's outbound CIDRs are needed for both Atlas and Aiven, followed by a retry of the same verified commit and hosted acceptance. [Exact checkpoint](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+- The MongoDB ledger and tenant-scoped worker leases passed five disposable integration tests covering publication failure and reconnect, queue-state loss, simultaneous reconciliation, interruption, terminal retries, and expired guests. Chrome, Firefox, and WebKit passed the local recruiter flow with durability enabled. An isolated WebKit rerun verified the successful acknowledgement after an earlier timeout on its transient toast. Axe found zero violations across 16 local views.
+- All three CI jobs passed for `00c141e`. The compact image peaked at 286,330,880 bytes at 0.1 CPU and 512 MB. CI erased the disposable AI queue after acceptance, completed the recovered investigation, replayed an already successful remediation without changing its verification or history, and confirmed restart persistence. [CI run](https://github.com/Harshith1104/SentraOps/actions/runs/49038901209)
 
 ## Compact deployment checkpoint · 13 December 2026
 
