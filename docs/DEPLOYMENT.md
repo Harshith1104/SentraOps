@@ -2,6 +2,20 @@
 
 ## Zero-cost public demo
 
+### Hyderabad CLI provisioning
+
+The PowerShell workstation uses Oracle OCI CLI in an isolated user environment. Sign in through Oracle's browser prompt. Confirm the tenancy's Free Tier status in OCI before applying any resources. Account credentials and temporary tokens stay in Oracle's local configuration directory. [Oracle CLI sign-in](https://docs.oracle.com/en-us/iaas/Content/API/SDKDocs/clitoken.htm)
+
+```powershell
+$cli = Join-Path $env:LOCALAPPDATA 'SentraOps\oci-cli\Scripts'
+& (Join-Path $cli 'oci.exe') session authenticate --region ap-hyderabad-1 --tenancy-name harshith1104 --profile-name SENTRAOPS
+& (Join-Path $cli 'oci.exe') session validate --region ap-hyderabad-1 --auth security_token --profile SENTRAOPS
+& (Join-Path $cli 'python.exe') scripts/oci-free-demo.py
+& (Join-Path $cli 'python.exe') scripts/oci-free-demo.py --apply --free-tier-confirmed --ssh-cidr 'YOUR_PUBLIC_IPV4/32' --public-key "$env:USERPROFILE\.ssh\sentraops_oci.pub"
+```
+
+The first invocation inventories Hyderabad resources and checks aggregate quotas. Apply connects only to the named tenancy and home region and uses at most three attempts for explicit capacity errors. It checks for an existing server and changes in boot volumes between attempts. The new subnet admits TCP 22 from the operator's /32 and TCP 80 and 443 publicly. Verify the SSH host fingerprint against the OCI console before the first connection.
+
 Use one OCI Always Free `VM.Standard.A1.Flex` instance with Ubuntu 24.04 ARM64, 2 OCPUs, 12 GB RAM and a 64 GB boot volume. The current allowance is 1,500 OCPU-hours and 9,000 GB-hours per month, 200 GB total block storage and 10 TB monthly outbound transfer. The VM uses the account's eligible home region. Confirm shape capacity and the allocation in the OCI console before creating anything. Idle instances are eligible for reclamation and the free tier has no uptime SLA. This profile targets ₹0 per month on a Free Tier account within its allowances. [OCI Always Free resources](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 
 The VM runs Caddy on the host and the existing Nginx frontend, API, operational and AI queues, deterministic AI service, authenticated MongoDB and persistent Redis in Docker Compose. The database and Redis are reachable only inside the project network. The frontend binds loopback. Log rotation, memory limits, two operational consumers and one AI consumer keep resource use bounded. Optional monitoring is excluded from this profile. MongoDB 7.0 is pinned for the ARM test path. It requires ARMv8.2-A or later. [MongoDB platform requirements](https://www.mongodb.com/docs/manual/administration/production-notes/)
