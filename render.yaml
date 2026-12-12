@@ -1,0 +1,25 @@
+services:
+  - name: sentraops-demo
+    type: web
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./infrastructure/docker/Node.Dockerfile
+    dockerContext: .
+    healthCheckPath: /__ready
+    autoDeployTrigger: off
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: QUEUE_PREFIX
+        value: sentraops-render-demo
+      - key: MONGO_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: AI_SHARED_SECRET
+        generateValue: true
+      - key: WEBHOOK_ENCRYPTION_SECRET
+        generateValue: true

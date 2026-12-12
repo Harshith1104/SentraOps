@@ -1,5 +1,9 @@
 # Known issues and release boundaries
 
+## Compact cloud candidate · 13 December 2026
+
+- The existing Aiven Free service uses snapshot-based Valkey persistence without AOF. A lost datastore node can lose recently accepted queue writes. Render also needs verified payment safeguards before any activation. Public HTTPS, managed MongoDB and complete hosted acceptance remain pending. [Deployment gates](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+
 ## Current release · 12 December 2026
 
 - Hybrid analysis reviews up to three attributed services within one deadline. The same-service follow-up depends on attributed logs or traces. Broader incident coverage and semantic entailment across production telemetry remain unverified. [AI evaluation](AI_EVALUATION_RESULTS.md)

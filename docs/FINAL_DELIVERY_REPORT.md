@@ -1,5 +1,11 @@
 # SentraOps final delivery report
 
+## Deployment and verification checkpoint · 13 December 2026
+
+- **Cloud.** The compact profile keeps SPA, WebSockets, operations and deterministic AI on one Render service. Render validated its Free Blueprint. Atlas inventory was empty. Aiven Free accepted the isolated BullMQ probe over TLS with `noeviction`. Its snapshot-based recovery can lose recent queue writes. Billing confirmation and a durable queue path remain required. There is no verified public URL. [Deployment and exact resume gates](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+- **Application.** The 98-test local gate passed. Chromium, Firefox and WebKit completed the simulated recruiter workflow, and axe reported zero violations in 16 sampled views with no uncaught page errors. Reviewed the rendered landing, Overview, investigation, Guided Demo Lab and topology. Kept the existing UI and detector. [Screenshots](../README.md#from-failure-to-recovery)
+- **AI and performance.** The replay passed 5/5 persisted Ollama cases with 7/7 labelled mechanisms. MiniLM scored 0.96 Recall@4 and deterministic passed 5/5. The local cold Chromium landing still transferred 122,399 encoded JavaScript bytes. The matched dashboard benchmarks below remain the scale reference. [Evaluations](AI_EVALUATION_RESULTS.md) · [Performance](PERFORMANCE_OPTIMIZATION_REPORT.md)
+
 ## Final release · 12 December 2026
 
 - **Cloud.** OCI confirmed the tenancy, home region, shape and unused Always Free allocations. The dedicated public subnet permits only the authorized SSH address and public HTTP and HTTPS. All three initial A1 launch attempts and the final bounded recheck returned insufficient host capacity. The last inventory showed zero instances, volumes and public IPs. OCI's usage API showed zero cost entries at query time. Public HTTPS and hosted acceptance remain blocked. [Deployment](DEPLOYMENT.md#hyderabad-cli-provisioning)

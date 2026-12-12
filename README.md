@@ -59,6 +59,6 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1
 
 With Docker and Compose, use `docker compose up --build --wait`. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and select **Explore live demo**. [Local Compose details](docs/DEPLOYMENT.md#local-compose)
 
-**Public deployment status.** The dedicated OCI network is ready. Public HTTPS is pending Always Free A1 capacity in Hyderabad AD-1. [Activation runbook](docs/DEPLOYMENT.md#hyderabad-cli-provisioning)
+**Public deployment status.** OCI Hyderabad awaits A1 capacity. The compact Render candidate awaits billing confirmation and a verified durable queue path. [OCI activation](docs/DEPLOYMENT.md#hyderabad-cli-provisioning) · [Compact deployment](docs/DEPLOYMENT.md#compact-on-demand-demo-candidate)
 
 [System design](docs/SYSTEM_DESIGN.md) · [Security and tenancy](docs/SECURITY.md) · [Distributed tracing](docs/TRACING.md) · [AI engineering](docs/AI_ENGINEERING.md) · [Known limits](docs/KNOWN_ISSUES.md)

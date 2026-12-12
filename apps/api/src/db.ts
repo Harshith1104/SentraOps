@@ -658,7 +658,7 @@ export const Messages = model<
 export async function connectDb() {
   await mongoose.connect(env.MONGO_URL, {
     serverSelectionTimeoutMS: 5000,
-    maxPoolSize: 20,
+    maxPoolSize: env.MONGO_MAX_POOL_SIZE,
     autoIndex: true,
   });
   await Promise.all(Object.values(mongoose.models).map((entry) => entry.init()));

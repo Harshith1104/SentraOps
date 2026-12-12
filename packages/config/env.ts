@@ -11,6 +11,7 @@ const schema = z.object({
   WORKER_PORT: z.coerce.number().int().min(1).default(4001),
   WEB_ORIGINS: z.string().default("http://127.0.0.1:5173,http://localhost:5173"),
   MONGO_URL: z.string().default("mongodb://127.0.0.1:27017/sentraops"),
+  MONGO_MAX_POOL_SIZE: z.coerce.number().int().min(1).max(100).default(20),
   REDIS_URL: z.string().default("redis://127.0.0.1:6379"),
   JWT_SECRET: z.string().min(32),
   AI_URL: z.url().default("http://127.0.0.1:8000"),

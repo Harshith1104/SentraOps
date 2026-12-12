@@ -1,5 +1,11 @@
 # Investigation evaluation results
 
+## Deployment-cycle replay · 13 December 2026
+
+The unchanged AI pipeline on compiled local services and Ollama `qwen2.5-coder:7b` passed **5/5** on a replay of the previously frozen persisted release holdout. The job retrieved and matched **7/7** mechanisms with **5/5** valid citations and structures, zero unsupported hypotheses, and one expected abstention. End-to-end median was **7.326 s** and p95 was **13.793 s**, including polling. The deterministic fixture passed **5/5** separately. The frozen 20-case first-pass result below remains historical.
+
+The same 25 labelled local retrieval queries yielded Recall@4 of **0.60** lexical, **0.96** MiniLM and **0.92** hybrid, with MRR@4 of 0.490, 0.893 and 0.750 respectively. All three returned zero foreign or superseded hits and zero unavailable requests. Semantic ranking remains the default when local embeddings are enabled. [Persisted runner](../tests/ai-evaluation/persisted-pipeline.mjs) · [Retrieval fixture](../tests/ai-evaluation/local-semantic.ts)
+
 ## Final release · 12 December 2026
 
 The release keeps `846138f`'s bounded three-service analysis and adds one same-service follow-up when the first response leaves an independent attributed observation unresolved. It rechecks tentative contradictory classifications and withholds successful health checks that contain no failure mechanism. Reports continue to quote only verified source excerpts. MiniLM remains the default when local embeddings are enabled. Lexical fallback and explicit hybrid retrieval remain available.

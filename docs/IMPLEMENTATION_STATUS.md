@@ -1,5 +1,12 @@
 # Implementation status
 
+## Compact deployment checkpoint · 13 December 2026
+
+- Validated Railway, Vercel, Atlas, Aiven and Render sessions. Render's existing workspace was empty and Atlas Project 0 had no clusters. The compact Docker target and Render Free Blueprint reuse the existing app, deterministic AI and workers. Render CLI validated the Blueprint. GitHub CI exercises this image at 512 MB and 0.1 CPU against isolated durable data services.
+- Aiven Free passed TLS and the isolated BullMQ delayed, retry, deduplication and worker-restart probe. The service had `noeviction`, about 5.14 MB used against a 311 MB cap, and AOF disabled. Snapshot recovery does not guarantee recovery of recently accepted jobs. Render billing safeguards and a durable queue are activation gates. No cloud resources were created. [Deployment](DEPLOYMENT.md#compact-on-demand-demo-candidate)
+- The local 98-test suite passed. The simulated incident workflow passed in Chromium, Firefox and WebKit. Axe reported zero violations in 16 sampled views and no uncaught page errors. Local npm and Python dependency audits reported zero known vulnerabilities.
+- The local Ollama replay passed 5/5 persisted cases with 7/7 mechanisms, all citations valid and one expected abstention. MiniLM Recall@4 remained 0.96 on the 25-query retrieval fixture. The deterministic fixture passed 5/5. [AI evaluation](AI_EVALUATION_RESULTS.md)
+
 ## Hyderabad activation · 13 December 2026
 
 - Validated and refreshed the OCI session. Read-only inventory confirmed Hyderabad AD-1, one existing VCN and subnet, zero instances, boot volumes, block volumes and public IPs, and sufficient Always Free allocation for the requested size.

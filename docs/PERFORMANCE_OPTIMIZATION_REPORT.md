@@ -1,5 +1,9 @@
 # Performance optimization report
 
+## Focused browser recheck · 13 December 2026
+
+On the compiled Windows loopback app, a cold Chromium session at 1440 × 900 transferred **122,399 encoded JavaScript bytes** for the landing in one request. Overview issued one dashboard read. The dashboard and detector paths were unchanged, so the matched API workloads below remain the scale reference. [Browser harness](../tests/performance/browser.mjs)
+
 ## Final matched release comparison · 12 December 2026
 
 Both revisions were compiled on the same Windows workstation and ran against the same WSL MongoDB and Redis services with separate databases and queue prefixes. Each sample used a fresh workspace, four ingest clients, eight dashboard readers and 120 dashboard requests. The two samples at each size alternated revision order. No live inference ran during the comparison.
