@@ -23,13 +23,24 @@ export function DemoButton({ secondary = false }: { secondary?: boolean }) {
   async function enter() {
     setError("");
     try {
-      const auth = (await write({ url: "/demo/session", method: "POST" }).unwrap()) as AuthPayload;
+      const auth = (await write({
+        url: "/demo/session",
+        method: "POST",
+        timeout: 60000,
+      }).unwrap()) as AuthPayload;
       dispatch(api.util.resetApiState());
       localStorage.removeItem("sentraops-workspace");
       dispatch(sessionActions.session(auth));
       navigate("/overview");
     } catch (error) {
-      setError(apiError(error));
+      setError(
+        typeof error === "object" &&
+          error !== null &&
+          "status" in error &&
+          error.status === "TIMEOUT_ERROR"
+          ? "Preparing the demo took longer than expected. Try again in a moment."
+          : apiError(error),
+      );
     }
   }
   return (
